@@ -1,4 +1,6 @@
-عربية تعبانة — مصادر الموديلات
-- موديلات العربيات: Car Kit من Kenney (kenney.nl) — رخصة CC0 (ملكية عامة)
-- موديلات الناس: Animated Human / Animated Woman من Quaternius (quaternius.com) — رخصة CC0 (ملكية عامة)
-- كل الأصوات متولّدة بالكود (Web Audio) من غير ملفات صوت.
+عربية تعبانة — مصادر الملفات المجانية
+- موديلات الناس: Animated Human / Animated Woman من Quaternius — رخصة CC0
+- الخامات (أسفلت، رصيف، محارة، رولّا، صاج): Poly Haven — رخصة CC0
+- الأصوات (ماتور، كلاكس، كبوت، أبواب، مارش): PSX Style Cars من GGBotNet — رخصة CC0
+- مكتبة الثري دي: three.js — رخصة MIT
+- العربيات والشارع متبنيين بالكود.

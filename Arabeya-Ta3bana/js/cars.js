@@ -1,0 +1,292 @@
+// ================= العربيات: موديلات مصرية مبنية بالكود =================
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const cache = {};
+const once = (k, f) => cache[k] || (cache[k] = f());
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- خامات ----------
+export const MAT = {
+  chrome: () => once('chrome', () => new THREE.MeshStandardMaterial({ color: 0xe8e8e8, metalness: 1, roughness: .18 })),
+  steel: () => once('steel', () => new THREE.MeshStandardMaterial({ color: 0x9a9da0, metalness: .8, roughness: .4 })),
+  black: () => once('blackP', () => new THREE.MeshStandardMaterial({ color: 0x151515, roughness: .7 })),
+  rubber: () => once('rubber', () => new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: .92 })),
+  glass: () => once('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x1c2630, metalness: .1, roughness: .05, transparent: true, opacity: .62, envMapIntensity: 1.4 })),
+  head: () => once('head', () => new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff1c0, emissiveIntensity: .35, roughness: .1, metalness: .2 })),
+  tail: () => once('tail', () => new THREE.MeshStandardMaterial({ color: 0xb01818, emissive: 0x6a0000, emissiveIntensity: .5, roughness: .25 })),
+  amber: () => once('amber', () => new THREE.MeshStandardMaterial({ color: 0xff9a1a, emissive: 0x7a3a00, emissiveIntensity: .4, roughness: .3 })),
+  seat: () => once('seat', () => new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: .9 })),
+  under: () => once('under', () => new THREE.MeshStandardMaterial({ color: 0x0e0e0e, roughness: 1 })),
+};
+// طلا قديم عليه تراب وصدا
+function grimeTex(seed) {
+  return once('grime' + seed, () => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 256);
+    const g = x.createLinearGradient(0, 256, 0, 0); g.addColorStop(0, 'rgba(110,90,60,.55)'); g.addColorStop(.35, 'rgba(120,100,70,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 10 + seed * 3; i++) { const px = Math.random() * 512, py = 150 + Math.random() * 100, r = rnd(3, 16); const gr = x.createRadialGradient(px, py, 0, px, py, r);
+      gr.addColorStop(0, 'rgba(110,60,30,.45)'); gr.addColorStop(1, 'rgba(120,55,20,0)'); x.fillStyle = gr; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill() }
+    for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(80,70,50,${rnd(.03, .1)})`; x.fillRect(Math.random() * 512, Math.random() * 256, rnd(1, 6), rnd(1, 3)) }
+    for (let i = 0; i < 8; i++) { x.strokeStyle = 'rgba(60,50,40,.25)'; x.lineWidth = 1; x.beginPath(); const sx = Math.random() * 512, sy = Math.random() * 200; x.moveTo(sx, sy); x.lineTo(sx + rnd(-40, 40), sy + rnd(5, 30)); x.stroke() }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  });
+}
+export function paintMat(color, worn = .5, seed = 1) {
+  return once('paint' + color + worn + seed, () => {
+    const m = new THREE.MeshPhysicalMaterial({ color, metalness: .15, roughness: .35 + worn * .3, clearcoat: .7 - worn * .5, clearcoatRoughness: .2 + worn * .4, map: grimeTex(seed) });
+    return m;
+  });
+}
+// نمرة مصري
+function plateMat(text) {
+  return once('plate' + text, () => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#f4f4ef'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#2f5fb0'; x.fillRect(0, 0, 256, 34);
+    x.fillStyle = '#fff'; x.font = 'bold 22px Cairo, sans-serif'; x.textAlign = 'right'; x.fillText('مصر', 240, 25); x.textAlign = 'left'; x.fillText('EGYPT', 14, 25);
+    x.strokeStyle = '#222'; x.lineWidth = 4; x.strokeRect(2, 2, 252, 124); x.beginPath(); x.moveTo(128, 38); x.lineTo(128, 124); x.stroke();
+    x.fillStyle = '#111'; x.font = 'bold 46px Cairo, sans-serif'; x.textAlign = 'center'; const [l, d] = text.split('|'); x.fillText(l, 192, 98); x.fillText(d, 64, 98);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
+  });
+}
+const PLATES = ['ق ط ب|٣٤٥٦', 'ر ع س|٧٨٢١', 'ن ي ل|١٢٣٩', 'ص د ف|٥٦٠٤', 'م ل ك|٩١٢٣', 'ب ج ه|٤٤٧٥'];
+
+// ---------- قطع مساعدة ----------
+function extrudeSide(points, width, bevel = .04, arches = []) {
+  const s = new THREE.Shape(); s.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i];
+    if (p === 'arches') { for (const a of arches) { s.lineTo(a.x + a.r, a.y0); s.absarc(a.x, a.cy, a.r, 0, Math.PI, false); s.lineTo(a.x - a.r, a.y0) } }
+    else s.lineTo(p[0], p[1]);
+  }
+  const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 14 });
+  g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(Math.PI / 2); // x للأمام -> -z
+  // UV للتراب: بالمتر
+  const uv = g.attributes.uv, p = g.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, -p.getZ(i) / 4 + .5, p.getY(i) / 1.6);
+  return g;
+}
+const mesh = (g, m, p) => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.receiveShadow = true; if (p) p.add(o); return o };
+function rbox(w, h, d, r = .03) { return new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - .001, h / 2 - .001, d / 2 - .001)) }
+function strip(p, a, b, z, th, w, mat) { // شريط من نقطة لنقطة في مستوى الجنب
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); const o = mesh(rbox(w, L, th, .015), mat, p);
+  o.position.set(z, (a[1] + b[1]) / 2, -(a[0] + b[0]) / 2); o.rotation.x = Math.atan2(-dx, dy); return o;
+}
+// عجلة: كاوتش + جنط صاج + طاسة
+function wheelGeo(r, w) {
+  return once('wheel' + r + w, () => {
+    const pts = []; const n = 10;
+    for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + Math.PI * i / n; pts.push(new THREE.Vector2(r * .72 + Math.cos(a) * r * .28, Math.sin(a) * w / 2)) }
+    const tire = new THREE.LatheGeometry(pts, 22); tire.rotateZ(Math.PI / 2);
+    const rim = new THREE.CylinderGeometry(r * .7, r * .7, w * .82, 20); rim.rotateZ(Math.PI / 2);
+    const cap = new THREE.CylinderGeometry(r * .42, r * .48, w * .9, 18); cap.rotateZ(Math.PI / 2);
+    return { tire, rim, cap };
+  });
+}
+function makeWheel(r, w, side, capMat) {
+  const g = new THREE.Group(), G = wheelGeo(r, w);
+  mesh(G.tire, MAT.rubber(), g); mesh(G.rim, MAT.steel(), g); if (capMat) { const c = mesh(G.cap, capMat, g); c.position.x = side * .02 }
+  // صواميل
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; const b = mesh(once('nut', () => new THREE.BoxGeometry(.03, .03, .03)), MAT.chrome(), g); b.position.set(side * w * .45, Math.cos(a) * r * .22, Math.sin(a) * r * .22) }
+  return g;
+}
+
+// ---------- مواصفات الموديلات ----------
+// x = طولي (قدام موجب)، y = ارتفاع. الأرقام بالمتر
+export const MODELS = {
+  fiat128: { L: 3.87, W: 1.59, wb: 2.45, r: .29, ground: .3, belt: .86, roof: 1.37, hoodFront: .76, trunkRear: .8,
+    cabin: [-.98, -.6, .5, .86], head: 'round2', grille: 'wide', tail: 'rect', cap: 1 },
+  lada: { L: 4.13, W: 1.62, wb: 2.42, r: .3, ground: .32, belt: .88, roof: 1.42, hoodFront: .8, trunkRear: .84,
+    cabin: [-1.12, -.72, .56, .98], head: 'rect2', grille: 'chrome', tail: 'big', cap: 1 },
+  peugeot: { L: 4.49, W: 1.69, wb: 2.74, r: .31, ground: .32, belt: .86, roof: 1.4, hoodFront: .74, trunkRear: .78,
+    cabin: [-1.25, -.8, .6, 1.05], head: 'trap', grille: 'mesh', tail: 'rect', cap: 1 },
+  police: { L: 4.4, W: 1.72, wb: 2.6, r: .31, ground: .32, belt: .9, roof: 1.45, hoodFront: .8, trunkRear: .84,
+    cabin: [-1.15, -.75, .65, 1.05], head: 'rect2', grille: 'black', tail: 'big', cap: 0, bar: 1 },
+};
+
+// سيدان (فيات / لادا / بيجو / بوليس)
+export function buildSedan(key, color, opt = {}) {
+  const S = MODELS[key], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const { L, W, wb, r } = S, hl = L / 2, xf = wb / 2, xr = -wb / 2, y0 = S.ground, belt = S.belt;
+  const worn = opt.worn ?? .6, paint = paintMat(color, worn, opt.seed || 1);
+  const [cr, rr, rf, cf] = S.cabin; // قاعدة الإزاز الخلفي، سقف خلف، سقف قدام، قاعدة الإزاز القدامي
+  const arches = [{ x: xf, cy: r, r: r + .06, y0 }, { x: xr, cy: r, r: r + .06, y0 }];
+  // الجسم
+  const prof = [[-hl, y0 + .02], [-hl - .02, S.trunkRear - .1], [-hl + .02, S.trunkRear], [-hl + .2, belt - .01], [cr, belt],
+    [cf, belt], [hl - .25, S.hoodFront + .03], [hl - .02, S.hoodFront], [hl + .01, S.hoodFront - .12], [hl, y0 + .04], 'arches', [-hl, y0 + .02]];
+  // arches بتتعمل من قدام لورا
+  const bodyArches = [{ x: xf, cy: r, r: r + .06, y0 }, { x: xr, cy: r, r: r + .06, y0 }];
+  const bodyGeo = extrudeSide(prof, W, .05, bodyArches);
+  mesh(bodyGeo, paint, body);
+  // الكابينة (إزاز) + السقف + العواميد
+  const cw = W - .16;
+  const cab = new THREE.Shape(); cab.moveTo(cr, belt - .02); cab.lineTo(rr, S.roof - .03); cab.lineTo(rf, S.roof - .03); cab.lineTo(cf, belt - .02); cab.closePath();
+  const cg = new THREE.ExtrudeGeometry(cab, { depth: cw - .06, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 2 }); cg.translate(0, 0, -(cw - .06) / 2); cg.rotateY(Math.PI / 2);
+  mesh(cg, MAT.glass(), body);
+  const roof = new THREE.Shape(); roof.moveTo(rr - .05, S.roof - .05); roof.lineTo(rr - .02, S.roof + .02); roof.lineTo(rf + .02, S.roof + .02); roof.lineTo(rf + .05, S.roof - .05); roof.closePath();
+  const rg = new THREE.ExtrudeGeometry(roof, { depth: cw - .02, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 3 }); rg.translate(0, 0, -(cw - .02) / 2); rg.rotateY(Math.PI / 2);
+  mesh(rg, paint, body);
+  const pil = (a, b, w) => { for (const s of [-1, 1]) strip(body, a, b, s * (cw / 2 + .005), .05, w, paint) };
+  pil([cf, belt], [rf, S.roof - .02], .07); pil([cr, belt], [rr, S.roof - .02], .1); const bx = (rr + rf) / 2 + .05; pil([bx, belt], [bx, S.roof - .02], .07);
+  // تريم كروم على خط الشباك
+  for (const s of [-1, 1]) { const t = mesh(rbox(.012, .02, cf - cr, .006), MAT.chrome(), body); t.position.set(s * (W / 2 - .01), belt + .005, -(cf + cr) / 2) }
+  // مقاعد ودركسيون جوه
+  for (const z of [-.15, .55]) { const st = mesh(rbox(cw - .2, .45, .45, .06), MAT.seat(), body); st.position.set(0, belt - .05, z) }
+  const sw = mesh(once('sw', () => new THREE.TorusGeometry(.17, .022, 6, 16)), MAT.black(), body); sw.position.set(-cw / 4, belt + .12, -(cf - .45)); sw.rotation.x = -1.1;
+  // تحت العربية
+  const un = mesh(new THREE.BoxGeometry(W - .2, .12, L - .4), MAT.under(), body); un.position.y = y0 + .02;
+  // اكصدامات
+  for (const s of [1, -1]) {
+    const b = mesh(rbox(W + .05, .11, .13, .045), opt.blackBumper ? MAT.black() : MAT.chrome(), body); b.position.set(0, y0 + .12, -s * (hl + .05));
+    const pl = mesh(once('plg', () => new THREE.PlaneGeometry(.34, .17)), plateMat(opt.plate || pick(PLATES)), body); pl.position.set(0, y0 + (s > 0 ? .02 : .3), -s * (hl + .125)); if (s < 0) pl.rotation.y = Math.PI; else pl.rotation.y = 0;
+    if (s > 0) pl.rotation.y = Math.PI;
+  }
+  // الشبكة والفوانيس القدام
+  const fz = -(hl + .068), fy = (S.hoodFront + y0) / 2 + .1;
+  const gr = mesh(rbox(W * .5, .16, .04, .02), MAT.black(), body); gr.position.set(0, fy, fz);
+  if (S.grille === 'chrome' || S.grille === 'wide') for (let i = 0; i < 3; i++) { const bar = mesh(rbox(W * .5, .015, .05, .006), MAT.chrome(), body); bar.position.set(0, fy - .05 + i * .05, fz - .01) }
+  if (S.grille === 'mesh') { const fr = mesh(rbox(W * .52, .18, .02, .02), MAT.chrome(), body); fr.position.set(0, fy, fz + .015) }
+  const headGeo = S.head === 'round2' ? once('hr', () => new THREE.CylinderGeometry(.075, .075, .05, 20).rotateX(Math.PI / 2)) : S.head === 'trap' ? once('ht', () => new THREE.BoxGeometry(.3, .13, .05)) : once('hb', () => new THREE.BoxGeometry(.26, .14, .05));
+  for (const s of [-1, 1]) {
+    if (S.head === 'round2') for (const k of [0, 1]) { const h = mesh(headGeo, MAT.head(), body); h.position.set(s * (W * .28 + k * .17), fy, fz - .01); const rim = mesh(once('hrr', () => new THREE.TorusGeometry(.078, .012, 6, 20)), MAT.chrome(), body); rim.position.copy(h.position); rim.position.z -= .02 }
+    else { const h = mesh(headGeo, MAT.head(), body); h.position.set(s * (W * .36), fy, fz - .01); const rim = mesh(rbox(.3, .17, .03, .02), MAT.chrome(), body); rim.position.copy(h.position); rim.position.z += .01 }
+    const ind = mesh(once('ind', () => new THREE.BoxGeometry(.1, .05, .04)), MAT.amber(), body); ind.position.set(s * (W * .4), y0 + .22, fz);
+    // ورا
+    const tl = mesh(S.tail === 'big' ? once('tlb', () => new THREE.BoxGeometry(.38, .14, .04)) : once('tlr', () => new THREE.BoxGeometry(.24, .11, .04)), MAT.tail(), body); tl.position.set(s * (W * .36), S.trunkRear - .14, hl + .07);
+    // مرايات ومقابض
+    const mi = mesh(rbox(.06, .07, .12, .02), MAT.black(), body); mi.position.set(s * (W / 2 + .05), belt + .08, -(cf - .12));
+    for (const z of [cf - .35, bx - .12]) { const h = mesh(once('hdl', () => new THREE.BoxGeometry(.015, .025, .11)), MAT.chrome(), body); h.position.set(s * (W / 2 + .005), belt - .1, -z) }
+    // خطوط الأبواب
+    for (const x of [cf - .02, bx, cr + .05]) { const ln = mesh(once('dl', () => new THREE.BoxGeometry(.006, .52, .01)), MAT.black(), body); ln.position.set(s * (W / 2 + .003), belt - .28, -x) }
+  }
+  // شكمان
+  const ex = mesh(once('exh', () => new THREE.CylinderGeometry(.03, .03, .25, 10).rotateX(Math.PI / 2)), MAT.steel(), body); ex.position.set(W * .3, y0 + .02, hl + .1);
+  // إريال
+  const an = mesh(once('ant', () => new THREE.CylinderGeometry(.004, .004, .7, 4)), MAT.black(), body); an.position.set(W * .42, belt + .35, -(cf - .15)); an.rotation.z = -.25;
+  // الكبوت بيتفتح
+  const hoodLen = (hl - .04) - cf, hz0 = cf; // من قاعدة الإزاز لقدام
+  const hs = new THREE.Shape(); hs.moveTo(0, 0); hs.lineTo(hoodLen - .2, (S.hoodFront + .03 - belt) * ((hoodLen - .2) / ((hl - .25) - cf))); hs.lineTo(hoodLen, S.hoodFront - belt); hs.lineTo(hoodLen, S.hoodFront - belt - .03); hs.lineTo(0, -.03); hs.closePath();
+  const hg = new THREE.ExtrudeGeometry(hs, { depth: W - .2, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2 }); hg.translate(0, 0, -(W - .2) / 2); hg.rotateY(Math.PI / 2);
+  const hood = new THREE.Group(); hood.position.set(0, belt + .012, -hz0); body.add(hood); mesh(hg, paint, hood);
+  const eng = engineBay(W, hoodLen, belt, hz0); body.add(eng);
+  // العجل
+  const wheels = [];
+  for (const [x, s, name] of [[xf, 1, 'fr'], [xf, -1, 'fl'], [xr, 1, 'rr'], [xr, -1, 'rl']]) {
+    const w = makeWheel(r, .19, s, S.cap ? MAT.chrome() : MAT.steel()); w.position.set(s * (W / 2 - .13), r, -x); w.name = name; g.add(w); wheels.push(w) }
+  if (S.bar) { const lb = new THREE.Group(); lb.position.set(0, S.roof + .06, -(rr + rf) / 2); body.add(lb); mesh(rbox(1.1, .1, .25, .04), MAT.black(), lb);
+    const bl = new THREE.MeshStandardMaterial({ color: 0x2050ff, emissive: 0x1030ff, emissiveIntensity: 1.2 }), rd = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 1.2 });
+    mesh(rbox(.45, .1, .2, .04), bl, lb).position.set(-.3, .07, 0); mesh(rbox(.45, .1, .2, .04), rd, lb).position.set(.3, .07, 0); g.userData.lights = [bl, rd] }
+  Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H: S.roof + .05, r, hoodY: belt, hoodZ: -(hz0 + hoodLen), paint });
+  return g;
+}
+// الماتور تحت الكبوت
+function engineBay(W, len, y, z0) {
+  const e = new THREE.Group(); e.visible = false; e.position.set(0, y, -(z0 + len / 2));
+  const cav = mesh(new THREE.BoxGeometry(W - .22, .02, len - .1), MAT.under(), e); cav.position.y = .015;
+  const blk = mesh(rbox(W * .38, .2, len * .45, .03), new THREE.MeshStandardMaterial({ color: 0x5c5c58, metalness: .6, roughness: .5 }), e); blk.position.set(0, .12, .02);
+  const vc = mesh(rbox(W * .32, .06, len * .38, .02), new THREE.MeshStandardMaterial({ color: 0x8a2a1a, metalness: .4, roughness: .5 }), e); vc.position.set(0, .25, .02);
+  const af = mesh(new THREE.CylinderGeometry(.17, .17, .09, 20), MAT.black(), e); af.position.set(W * .2, .22, -len * .05);
+  const bat = mesh(rbox(.24, .18, .17, .02), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .6 }), e); bat.position.set(-W * .3, .1, len * .22);
+  for (const [dx, c] of [[.07, 0xc0392b], [-.07, 0x222222]]) { const t = mesh(new THREE.CylinderGeometry(.018, .018, .04, 8), new THREE.MeshStandardMaterial({ color: c }), e); t.position.set(-W * .3 + dx, .21, len * .22) }
+  const rad = mesh(new THREE.BoxGeometry(W * .7, .2, .05), new THREE.MeshStandardMaterial({ color: 0x3a3a38, metalness: .5, roughness: .5 }), e); rad.position.set(0, .12, -len * .45);
+  const res = mesh(new THREE.CylinderGeometry(.06, .06, .12, 12), new THREE.MeshStandardMaterial({ color: 0xe8e0c8, transparent: true, opacity: .85 }), e); res.position.set(W * .3, .1, len * .25);
+  for (let i = 0; i < 4; i++) { const h = mesh(new THREE.CylinderGeometry(.015, .015, .25, 6), MAT.black(), e); h.position.set(-.1 + i * .07, .3, .05); h.rotation.z = Math.PI / 2 }
+  e.userData.battery = bat; return e;
+}
+
+// ميكروباص (هاي ايس قديم) / سوزوكي / نص نقل
+export function buildVan(kind, color, opt = {}) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const P = kind === 'micro' ? { L: 4.7, W: 1.75, H: 2.0, wb: 2.55, r: .32, y0: .34, front: .55 } : kind === 'suzuki' ? { L: 3.4, W: 1.48, H: 1.85, wb: 1.84, r: .27, y0: .3, front: .35 } : { L: 4.6, W: 1.68, H: 1.6, wb: 2.8, r: .32, y0: .36, front: 1.2 };
+  const { L, W, H, wb, r, y0 } = P, hl = L / 2, paint = paintMat(color, opt.worn ?? .65, opt.seed || 2);
+  const arches = [{ x: wb / 2, cy: r, r: r + .07, y0 }, { x: -wb / 2, cy: r, r: r + .07, y0 }];
+  let prof;
+  if (kind === 'pickup') prof = [[-hl, y0], [-hl, .95], [hl - 1.75, .95], [hl - 1.75, 1.0], [hl - 1.0, 1.0], [hl - .05, .92], [hl, .82], [hl, y0 + .05], 'arches', [-hl, y0]];
+  else prof = [[-hl, y0], [-hl, H - .1], [-hl + .08, H], [hl - P.front, H], [hl - .02, 1.15], [hl, 1.0], [hl, y0 + .05], 'arches', [-hl, y0]];
+  mesh(extrudeSide(prof, W, .06, arches), paint, body);
+  const glass = MAT.glass();
+  if (kind === 'pickup') {
+    const x0 = hl - 1.75, x1 = hl - 1.0;
+    mesh(extrudeSide([[x0, .96], [x0, 1.62], [x1 - .3, 1.64], [x1, 1.0], [x0, .96]], W - .06, .05), paint, body);
+    for (const s of [-1, 1]) { const sw = mesh(rbox(.03, .42, .5, .03), glass, body); sw.position.set(s * (W / 2 - .02), 1.32, -(x0 + .38)) }
+    const ws = mesh(rbox(W - .3, .5, .03, .02), glass, body); ws.position.set(0, 1.33, -(x1 - .16)); ws.rotation.x = -Math.atan2(.3, .62);
+    const bw = mesh(rbox(W - .3, .32, .03, .02), glass, body); bw.position.set(0, 1.38, -(x0 - .015));
+    // صندوق النقل
+    for (const s of [-1, 1]) { const sd = mesh(rbox(.06, .38, 1.9, .02), paint, body); sd.position.set(s * (W / 2 - .03), 1.15, -(-hl + .98)) }
+    const tg = mesh(rbox(W, .38, .06, .02), paint, body); tg.position.set(0, 1.15, hl - .03);
+    if (opt.cargo) for (let i = 0; i < 10; i++) { const c = mesh(once('mel', () => new THREE.SphereGeometry(.17, 12, 10)), once('melm', () => new THREE.MeshStandardMaterial({ color: 0x2f6b2a, roughness: .6 })), body); c.position.set(rnd(-.55, .55), 1.12 + (i > 5 ? .2 : 0), -(-hl + rnd(.3, 1.7))) }
+  } else {
+    // شبابيك جنب + قدام
+    const wl = kind === 'micro' ? 3.3 : 2.1;
+    for (const s of [-1, 1]) { const w = mesh(rbox(.04, .48, wl, .03), glass, body); w.position.set(s * (W / 2 + .005), H - .42, -(-hl + .25 + wl / 2));
+      for (let i = 1; i < (kind === 'micro' ? 5 : 3); i++) { const p = mesh(once('vp', () => new THREE.BoxGeometry(.05, .5, .06)), paint, body); p.position.set(s * (W / 2 + .01), H - .42, -(-hl + .25 + i * wl / (kind === 'micro' ? 5 : 3))) } }
+    const ws = mesh(rbox(W - .16, .6, .04, .03), glass, body); ws.position.set(0, H - .38, -(hl - P.front * .55)); ws.rotation.x = -Math.atan2(P.front * .8, H - 1.15) * .6;
+    const rw = mesh(rbox(W - .3, .45, .03, .03), glass, body); rw.position.set(0, H - .4, hl + .07);
+    if (kind === 'micro') { for (const s of [-1, 1]) { const st = mesh(rbox(.02, .14, L - .3, .01), once('mstripe', () => new THREE.MeshStandardMaterial({ color: 0x2a5aa8, roughness: .5 })), body); st.position.set(s * (W / 2 + .03), .95, 0) }
+      const rack = mesh(rbox(W - .3, .05, L * .5, .02), MAT.black(), body); rack.position.set(0, H + .1, .3) }
+    for (let k = 0; k < 2; k++) { const st = mesh(rbox(W - .3, .45, .4, .05), MAT.seat(), body); st.position.set(0, 1.05, -(hl - .9 - k * 1.1)) }
+  }
+  // قدام وورا
+  for (const s of [1, -1]) { const b = mesh(rbox(W + .04, .12, .12, .04), kind === 'pickup' ? MAT.chrome() : MAT.black(), body); b.position.set(0, y0 + .12, -s * (hl + .05));
+    const pl = mesh(once('plg', () => new THREE.PlaneGeometry(.34, .17)), plateMat(pick(PLATES)), body); pl.position.set(0, y0 + .3, -s * (hl + .115)); pl.rotation.y = s > 0 ? Math.PI : 0 }
+  for (const s of [-1, 1]) { const h = mesh(once('vh', () => new THREE.BoxGeometry(.24, .14, .05)), MAT.head(), body); h.position.set(s * W * .35, kind === 'pickup' ? .72 : .78, -(hl + .075));
+    const t = mesh(once('vt', () => new THREE.BoxGeometry(.12, .26, .04)), MAT.tail(), body); t.position.set(s * W * .42, .75, hl + .075);
+    const mi = mesh(rbox(.07, .12, .12, .02), MAT.black(), body); mi.position.set(s * (W / 2 + .08), kind === 'pickup' ? 1.2 : 1.35, -(hl - P.front - .1)) }
+  const gr = mesh(rbox(W * .5, .14, .04, .02), MAT.black(), body); gr.position.set(0, .75, -(hl + .075));
+  const un = mesh(new THREE.BoxGeometry(W - .2, .14, L - .5), MAT.under(), body); un.position.y = y0 + .03;
+  // كبوت (قدام العربية)
+  const hood = new THREE.Group(); const hl2 = kind === 'pickup' ? .75 : .5; hood.position.set(0, kind === 'pickup' ? 1.0 : 1.1, -(hl - hl2 - .05)); body.add(hood);
+  const hp = mesh(rbox(W - .2, .04, hl2, .02), paint, hood); hp.position.z = -hl2 / 2;
+  const eng = engineBay(W, hl2, kind === 'pickup' ? .98 : 1.05, hl - hl2 - .05); body.add(eng);
+  const wheels = [];
+  for (const [x, s, n] of [[wb / 2, 1, 'fr'], [wb / 2, -1, 'fl'], [-wb / 2, 1, 'rr'], [-wb / 2, -1, 'rl']]) { const w = makeWheel(r, .21, s, MAT.steel()); w.position.set(s * (W / 2 - .14), r, -x); w.name = n; g.add(w); wheels.push(w) }
+  Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H, r, hoodY: hood.position.y, hoodZ: -hl, paint });
+  return g;
+}
+// توكتوك
+export function buildTuk(color = 0xb8302a) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const paint = paintMat(color, .5, 3);
+  const prof = [[-1.25, .3], [-1.3, .95], [-.2, 1.0], [.55, .9], [1.15, .75], [1.25, .35], [1.0, .3], [-1.25, .3]];
+  mesh(extrudeSide(prof, 1.3, .06), paint, body);
+  const roof = mesh(rbox(1.42, .07, 2.3, .03), MAT.black(), body); roof.position.set(0, 1.92, .05);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = mesh(once('tp', () => new THREE.CylinderGeometry(.025, .025, .95, 8)), MAT.chrome(), body); p.position.set(x * .66, 1.45, .05 + z * 1.08) }
+  const ws = mesh(rbox(1.1, .55, .03, .03), MAT.glass(), body); ws.position.set(0, 1.4, -.85); ws.rotation.x = .25;
+  const seat = mesh(rbox(1.1, .4, .5, .08), MAT.seat(), body); seat.position.set(0, 1.12, .55);
+  const fr = mesh(rbox(.5, .12, .05, .02), MAT.chrome(), body); fr.position.set(0, .82, -1.25);
+  const h = mesh(once('th', () => new THREE.CylinderGeometry(.08, .08, .05, 16).rotateX(Math.PI / 2)), MAT.head(), body); h.position.set(0, .95, -1.22);
+  for (let i = 0; i < 12; i++) { const f = mesh(once('fr', () => new THREE.BoxGeometry(.04, .12, .01)), once('frm', () => new THREE.MeshStandardMaterial({ color: 0xffc928 })), body); f.position.set(-.6 + i * .11, 1.84, -1.1) }
+  const wheels = [];
+  for (const [x, z, n] of [[0, -.95, 'fr'], [-.6, .7, 'rl'], [.6, .7, 'rr']]) { const w = makeWheel(.24, .14, x >= 0 ? 1 : -1, MAT.steel()); w.position.set(x, .24, z); w.name = n; g.add(w); wheels.push(w) }
+  Object.assign(g.userData, { body, wheels, L: 2.7, W: 1.35, H: 2, r: .24, paint });
+  return g;
+}
+
+// مصنع عام
+export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3a4a6b, 0xc9a86a, 0x5a5f63, 0xece9e0, 0x8a6b4a];
+export function buildVehicle(type, color, opt = {}) {
+  switch (type) {
+    case 'fiat': return buildSedan('fiat128', color ?? pick(CAR_COLORS), opt);
+    case 'lada': return buildSedan('lada', color ?? pick(CAR_COLORS), opt);
+    case 'peugeot': return buildSedan('peugeot', color ?? pick(CAR_COLORS), opt);
+    case 'taxi': { const c = buildSedan('fiat128', 0x1a1a1c, { ...opt, worn: .55 }); addTaxiStripe(c); return c }
+    case 'police': return buildSedan('police', 0x1f2a44, { ...opt, worn: .2, blackBumper: 1, plate: 'ش ر ط|١٢٢' });
+    case 'micro': return buildVan('micro', 0xf0eee8, opt);
+    case 'suzuki': return buildVan('suzuki', color ?? 0xf0eee8, opt);
+    case 'pickup': return buildVan('pickup', color ?? pick([0x2f5d8c, 0x8c2f2f, 0xd8d4c8]), opt);
+    case 'tuk': return buildTuk(color ?? pick([0xb8302a, 0x2a5aa8, 0x1f1f1f, 0x2f7a3a]));
+  }
+}
+function addTaxiStripe(c) { const { body, W, L } = c.userData; const m = once('taxiw', () => new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .5 }));
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.012, .2, L * .7), m); st.position.set(s * (W / 2 + .012), .55, 0); body.add(st) }
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .2), m); sign.position.set(0, 1.45, .05); body.add(sign) }
+
+// دمج عربيات الزحمة في قطع قليلة (أداء)
+export function flatten(g) { g.updateMatrixWorld(true); const by = new Map();
+  g.traverse(o => { if (!o.isMesh) return; let x = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); x.applyMatrix4(o.matrixWorld);
+    for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k)) x.deleteAttribute(k);
+    if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); x.clearGroups();
+    if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(x) });
+  const out = new THREE.Group(); by.forEach((l, m) => { const mg = new THREE.Mesh(mergeGeometries(l), m); mg.castShadow = true; mg.receiveShadow = true; out.add(mg); l.forEach(q => q.dispose()) });
+  return out }

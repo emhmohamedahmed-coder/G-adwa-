@@ -1,12 +1,112 @@
-// ================= اللعبة نفسها =================
+// ================= اللعبة: السواقة والأعطال والورش والزحمة =================
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { scene, cam, draw, sunFollow, isTouch, QUALITY, setQuality, loadTexturesReady } from './render.js';
+import { W, ensureSegments as ensureSeg, resetWorld, findShop as findShopW } from './world.js';
+import { buildVehicle, CAR_COLORS, flatten } from './cars.js';
+import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT } from './people.js';
+import { AU, audioInit, engineSound, starterSound, hornOn, hornOff, farHorn, sirenOn, sirenOff, oneShot, sCrash, sThud, sBump, sClank, sWeld, sCash, sScreech, sCough, setMute } from './audio.js';
+import { START_MONEY, FUEL_PRICE, SEG, AHEAD, SHARE_URL, HIT_ARREST_KMH, CARS, SHOP, FAULTS, L_HELP, L_HONK, L_CRASH, L_FAHL, L_OK, L_MECH } from './config.js';
+
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const fmt = n => Math.round(n).toLocaleString('ar-EG');
+const fmt2 = n => n.toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+if (isTouch) document.body.classList.add('touch');
+addEventListener('touchstart', () => document.body.classList.add('touch'), { once: true, passive: true });
+const ensureSegments = () => { W.keepSeg = R && R.shop ? R.shop.seg : null; ensureSeg(P.z) };
+const findShop = type => findShopW(type, P.z);
+const shopsList = () => W.shops;
+
+// عربية -> معلومات
+function carInfo(g, flat) { const u = g.userData; if (flat) flattenBody(u.body); return { g, body: u.body, wheels: u.wheels, L: u.L, W: u.W, H: u.H, r: u.r, hoodY: u.hoodY, hood: u.hood, engine: u.engine, lights: u.lights } }
+function setHood(info, a) { if (!info.hood) return; info.hood.rotation.x = a; info.engine.visible = a > .04 }
+// دمج القطع الثابتة في جسم عربية اللاعب (الكبوت والماتور يفضلوا لوحدهم)
+function flattenBody(body) { const keep = body.children.filter(c => !c.isMesh), meshes = body.children.filter(c => c.isMesh); const tmp = new THREE.Group(); meshes.forEach(m => tmp.add(m));
+  const f = flatten(tmp); f.children.slice().forEach(c => body.add(c)); }
+
 let P=null,state='loading',T=0,selCar=0,shake=0,R=null,POLICE=null;
+// ================= المرور والناس في الشارع =================
+const TR=[];
+const VTYPES=[['micro',.3],['car',.32],['taxi',.12],['tuk',.1],['pickup',.08],['suzuki',.08]];
+function pickType(){let r=Math.random();for(const [t,w] of VTYPES){if((r-=w)<0)return t}return 'car'}
+function makeVeh(type){const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
+function laneFree(x,z,gap){for(const t of TR)if(Math.abs(t.x-x)<1.8&&Math.abs(t.z-z)<gap)return false;
+  if(P&&Math.abs(P.x-x)<1.9&&Math.abs(P.z-z)<gap+4)return false;return true}
+function placeVeh(t,first){
+  for(let a=0;a<12;a++){let x,z;
+    if(t.wrong){x=6.05;z=P.z-rnd(90,200)}
+    else if(t.dir===1){x=pick([2.2,5.15]);z=first?P.z-rnd(-30,240):(Math.random()<.25&&P.v>2?P.z+rnd(45,70):P.z-rnd(170,AHEAD*SEG-30))}
+    else{x=pick([-2.2,-5.15]);z=first?P.z-rnd(-30,240):P.z-rnd(150,AHEAD*SEG-30)}
+    if(laneFree(x,z,14)){t.x=t.lane=x;t.z=z;t.v=t.vmax*rnd(.6,1);t.block=0;return}}
+  t.z=P.z-9999}
+function makeTraffic(){for(const t of TR){scene.remove(t.g);t.g.traverse(o=>o.geometry&&o.geometry.dispose())}TR.length=0;
+  const add=(dir,wrong)=>{const type=wrong?'tuk':pickType(),v=makeVeh(type);
+    const vmax=type==='tuk'?rnd(4,6.5):type==='truck'?rnd(6,9):type==='micro'?rnd(9.5,13):rnd(8,12);
+    const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:!!wrong,vmax,v:0,x:0,z:0,lane:0,block:0,honk:rnd(1,4)};scene.add(t.g);TR.push(t);placeVeh(t,true)};
+  for(let k=0;k<6;k++)add(1);for(let k=0;k<6;k++)add(-1)}
+function obstacles(){const o=TR.map(t=>({x:t.x,z:t.z,L:t.L,W:t.W,v:t.v,dir:t.dir,me:t}));
+  if(P&&!(R&&R.inBay))o.push({x:P.x,z:P.z,L:P.L,W:P.W,v:P.v,dir:1,player:1});
+  for(const p of PEDS)if(Math.abs(p.x)<7.3)o.push({x:p.x,z:p.z,L:.7,W:.7,v:0,ped:1});
+  if(POLICE)o.push({x:POLICE.x,z:POLICE.z,L:POLICE.L,W:POLICE.W,v:POLICE.v,dir:1});
+  return o}
+function updTraffic(dt){const ob=obstacles();
+  for(const t of TR){let lead=null,gap=1e9;const fwd=t.dir===1?-1:1;
+    for(const o of ob){if(o.me===t)continue;if(Math.abs(o.x-t.x)>(o.W+t.W)/2+.25)continue;
+      const dz=(o.z-t.z)*fwd;if(dz<=0)continue;const g=dz-(o.L+t.L)/2;if(g<gap){gap=g;lead=o}}
+    let want=t.vmax;
+    if(lead){const safe=4+t.v*1.1;if(gap<safe)want=Math.min(want,Math.max(0,(lead.ped?0:Math.abs(lead.v))*(gap/safe))*(gap<2.2?0:1))}
+    t.v+=clamp(want-t.v,-9*dt,2.6*dt);t.v=Math.max(0,t.v);
+    if(lead&&gap<8&&t.v<1.2){t.block+=dt;
+      if((lead.player||lead.ped)&&state!=='menu'){t.honk-=dt;if(t.honk<0){t.honk=rnd(2.5,5);farHorn(Math.abs(t.z-P.z));if(lead.player&&Math.random()<.45&&Math.abs(t.z-P.z)<25)shout(pick(L_HONK))}}
+      if(t.block>1.4&&!t.wrong){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9)){t.lane=nl;t.block=0}}}
+    else t.block=0;
+    if(Math.abs(t.x-t.lane)>.01)t.x+=clamp(t.lane-t.x,-2.4*dt,2.4*dt);
+    t.z+=fwd*t.v*dt;
+    const far=t.dir===1?(t.z>P.z+75||t.z<P.z-AHEAD*SEG):(t.z>P.z+40||t.z<P.z-AHEAD*SEG);
+    if(far)placeVeh(t,false);
+    t.g.position.set(t.x,0,t.z);t.g.rotation.y=(t.dir===1?0:Math.PI)+(t.lane-t.x)*.12*(t.dir===1?-1:1)}
+  // كلاكسات عشوائية من الزحمة
+  if(state!=='menu'&&Math.random()<dt*.25)farHorn(rnd(20,90))}
+
+// ---------- المشاة ----------
+const PEDS=[];
+function spawnPed(p,first){const s=Math.random()<.5?1:-1;p.side=s;p.x=s*rnd(8,10);p.z=first?P.z-rnd(-30,150):P.z-rnd(60,160);p.dir=Math.random()<.5?1:-1;p.v=rnd(1,1.4);p.mode='walk';p.hurt=0;
+  p.g.userData.fallTo=0;p.g.userData.fall=0;p.g.userData.inner.rotation.x=0;p.g.userData.inner.position.y=0;
+  if(!first&&Math.random()<.22){p.mode='wait';p.x=s*7.8;p.wait=rnd(.5,3)}}
+function makePeds(){for(const p of PEDS)scene.remove(p.g);PEDS.length=0;for(let k=0;k<14;k++){const p={g:makePerson()};scene.add(p.g);spawnPed(p,true);PEDS.push(p)}}
+function walkTo(p,tx,tz,dt,sp){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.15)return true;const s=Math.min(d,sp*dt);p.x+=dx/d*s;p.z+=dz/d*s;p.g.rotation.y=Math.atan2(-dx,-dz);return false}
+function updPeds(dt){
+  for(const p of PEDS){
+    const near=Math.abs(p.z-P.z)<70;
+    if(p.mode==='helper'||p.mode==='down'||p.mode==='busy'){updPerson(p.g,dt,near);p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z);continue}
+    let an='walk',ts=1,dx=0,dz=0;
+    if(p.mode==='walk'){dz=p.dir*p.v;if(Math.abs(p.x)<7.7)dx=Math.sign(p.side)*1.2}
+    else if(p.mode==='wait'){an='idle';p.wait-=dt;if(p.wait<0){p.mode='cross';p.tx=-p.side*rnd(8,9.5)}}
+    else if(p.mode==='cross'){dx=Math.sign(p.tx-p.x)*1.3;if(Math.abs(p.tx-p.x)<.2){p.mode='walk';p.side=Math.sign(p.tx)}
+      // بيلاحظ العربية لو قربت جامد (مش دايماً)
+      if(P&&state==='drive'&&!p.noticed&&p.x>0&&p.x<7.3&&P.z-p.z>0&&P.z-p.z<9&&P.v>3){p.noticed=1;if(Math.random()<.45){p.mode='flee';p.tx=8.6;shout(pick(['حاسب يا أسطى!!','إنت أعمى يا عم؟!','براحة يا باشا!']),'bad')}}}
+    else if(p.mode==='flee'){an='run';dx=Math.sign(p.tx-p.x)*4;if(Math.abs(p.tx-p.x)<.3){p.mode='walk';p.side=Math.sign(p.tx)}}
+    else if(p.mode==='leave'){dx=Math.sign(p.tx-p.x)*1.3;if(Math.abs(p.tx-p.x)<.3){p.mode='walk';p.side=Math.sign(p.tx)}}
+    else if(p.mode==='limp'){ts=.5;dx=Math.sign(p.tx-p.x)*.6;if(Math.abs(p.tx-p.x)<.3){p.mode='walk';p.v=.6;p.side=Math.sign(p.tx)}}
+    else if(p.mode==='gather'){if(walkTo(p,p.tx,p.tz,dt,1.6)){an='idle';p.g.rotation.y=Math.atan2(-(p.lx-p.x),-(p.lz-p.z))}}
+    if(dx||dz){p.x+=dx*dt;p.z+=dz*dt;p.g.rotation.y=Math.atan2(-dx,-dz)}
+    setAnim(p.g,an,an==='walk'?ts*(p.v/1.2):1);updPerson(p.g,dt,near);
+    p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z);
+    if(P&&(p.z>P.z+50||p.z<P.z-200)&&p.mode!=='flee'&&p.mode!=='gather')spawnPed(p,false)}}
+// الكلاكس بيخلي اللي في الشارع يجري على الرصيف
+function hornScare(){for(const p of PEDS)if((p.mode==='cross'||p.mode==='wait'||p.mode==='walk')&&Math.abs(p.x)<7.6&&P.z-p.z>-2&&P.z-p.z<30){p.mode='flee';p.tx=p.x>0?8.6:-8.6}}
+
+// ================= اللعبة نفسها =================
+
 let driver=null;
 const K={gas:0,brake:0,left:0,right:0};
 const GEARS=[0,4.2,8.5,13.5,99];
 
 function newPlayer(ci){
   if(P&&P.mesh)scene.remove(P.mesh.g);const c=CARS[ci];
-  const mesh=carModel(c.file,c.paint,c.s,{hood:true,keepWhite:c.file==='taxi'});
+  const mesh=carInfo(buildVehicle(c.type,c.paint,{worn:.7,seed:2}),true);
   P={car:c,ci,mesh,x:6.25,z:-4,h:0,v:0,fuel:rnd(5,8),temp:25,money:START_MONEY,dist:0,engine:true,fault:null,spare:true,recur:null,target:null,
      nextFault:0,crashCd:0,bounce:0,bv:0,lastZ:-4,lastZ0:-4,towed:0,rpm:0,thr:0,gear:1,
      stats:{faults:0,pushes:0,tows:0,spent:0,crashes:0,hits:0,repairs:0},push:null};
@@ -77,7 +177,7 @@ function tow(shop,cost){pay(cost);P.stats.tows++;state='tow';
   fade(pick(['اتصلت بالونش.. قالك "خمس دقايق يا باشا" وجه بعد ساعة','الونش شال العربية وانت قاعد جنب السواق بتشرب شاي','الونش جه وفاصل في الحساب.. بس وصّلك']),()=>{
     P.towed+=Math.max(0,P.z-shop.z);P.z=shop.z+6;P.x=6.25;P.v=0;P.h=0;P.dist=Math.max(P.dist,-P.z);P.lastZ=P.lastZ0=P.z;ensureSegments();
     for(const t of TR)if(Math.abs(t.z-P.z)<12&&t.dir===1)placeVeh(t,false);
-    if(shop.virt){const real=shops.find(s=>s.type===shop.type&&s.z<P.z+20);if(real)shop=real}arrive(shop)},2400)}
+    if(shop.virt){const real=W.shops.find(s=>s.type===shop.type&&Math.abs(s.z-P.z)<40);if(real)shop=real}arrive(shop)},2400)}
 function arrive(shop){P.v=0;P.target=null;if(P.fault&&P.fault.id==='fuel')return refuel(true);if(!P.fault){state='drive';return}
   if(shop.bay)enterBay(shop);else shopMenu(shop)}
 
@@ -106,7 +206,7 @@ function playRepair(o,done){state='repair';R=R||{};Object.assign(R,{phase:'walk'
   if(o.mode==='wheel'){spot=carPt(W/2+.6,-L*.3);look=carPt(W/2,-L*.3)}
   else if(o.mode==='rear'){spot=carPt(0,L/2+.7);look=carPt(0,L/2)}
   else{spot=carPt(0,-L/2-.62);look=carPt(0,-L/2)}
-  R.spot=spot;R.look=look;R.wheel=P.mesh.wheels.find(w=>/frontRight/.test(w.name))||P.mesh.wheels[0];R.w0=R.wheel.position.clone();
+  R.spot=spot;R.look=look;R.wheel=P.mesh.wheels.find(w=>w.name==='fr')||P.mesh.wheels[0];R.w0=R.wheel.position.clone();
   $('#rep').hidden=false;$('#repT').textContent=o.self?'بتصلّح بنفسك..':'الأسطى جاي..';$('#repBar').style.width='0%';$('#skip').hidden=false}
 function updRepair(dt){R.t+=dt;const o=R.o;
   if(R.phase==='enter'||R.phase==='exit'){const k=ease(clamp(R.t/R.dur,0,1));const p=bez(R.p0,R.p1,R.p2,k),tg=bezT(R.p0,R.p1,R.p2,Math.max(.01,Math.min(.99,k)));
@@ -116,7 +216,7 @@ function updRepair(dt){R.t+=dt;const o=R.o;
     return}
   if(R.phase==='wait')return;
   const w=o.worker,u=w.userData;
-  if(R.phase==='walk'){u.pose='';const arrived=walkPerson(w,R.spot[0],R.spot[1],dt,1.5);if(arrived||R.skip){w.position.set(R.spot[0],0,R.spot[1]);w.rotation.y=yawTo(R.spot[0],R.spot[1],R.look[0],R.look[1]);R.phase='open';R.t=0;$('#repT').textContent=o.self?'شغّال..':'الأسطى بيبص..'}}
+  if(R.phase==='walk'){u.pose='';const arrived=walkPerson(w,R.spot[0],R.spot[1],dt,1.5);if(arrived||R.skip){w.position.set(R.spot[0],0,R.spot[1]);w.rotation.y=yawTo(R.spot[0],R.spot[1],R.look[0],R.look[1]);R.phase='open';R.t=0;if(o.mode==='hood')oneShot('Car_Hood_Open',.8);else if(o.mode==='wheel')oneShot('Car_Parking_Brake',.7);$('#repT').textContent=o.self?'شغّال..':'الأسطى بيبص..'}}
   else if(R.phase==='open'){const k=clamp(R.t/.9,0,1);setAnim(w,'work');
     if(o.mode==='hood')setHood(P.mesh,1.15*ease(k));else if(o.mode==='wheel'){P.jack=.16*k}
     if(k>=1){R.phase='step';R.t=0;R.step=0}}
@@ -128,7 +228,7 @@ function updRepair(dt){R.t+=dt;const o=R.o;
     if(o.mode==='wheel'){const ww=R.wheel,mid=R.step>=1&&R.step<n-1;const tx=R.w0.x+(mid?.7:0);ww.position.x+=(tx-ww.position.x)*Math.min(1,dt*4);ww.position.y=R.w0.y+(mid?.05:0)}
     if(R.t>=per){R.t=0;R.step++;if(R.step>=n||R.skip){R.phase='close';R.t=0;if(o.mode==='wheel')R.wheel.position.copy(R.w0)}}}
   else if(R.phase==='close'){const k=clamp(R.t/.7,0,1);if(o.mode==='hood')setHood(P.mesh,1.15*(1-ease(k)));else if(o.mode==='wheel')P.jack=.16*(1-k);setAnim(w,'idle');
-    if(k>=1){$('#repBar').style.width='100%';$('#skip').hidden=true;P.jack=0;R.phase=R.inBay?'wait':'none';const d=R.done;if(!R.inBay){R=null;$('#rep').hidden=true}d()}}}
+    if(k>=1){if(o.mode==='hood')oneShot('Car_Hood_Close',.8);$('#repBar').style.width='100%';$('#skip').hidden=true;P.jack=0;R.phase=R.inBay?'wait':'none';const d=R.done;if(!R.inBay){R=null;$('#rep').hidden=true}d()}}}
 function walkPerson(w,tx,tz,dt,sp){const x=w.position.x,z=w.position.z,dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz);if(d<.12)return true;const s=Math.min(d,sp*dt);
   w.position.x+=dx/d*s;w.position.z+=dz/d*s;w.rotation.y=Math.atan2(-dx,-dz);setAnim(w,'walk');return false}
 function driverPos(x,z){driver.position.set(x,0,z);driver.userData.pose=''}
@@ -136,7 +236,7 @@ function driverPos(x,z){driver.position.set(x,0,z);driver.userData.pose=''}
 /* ---------- الزقة ---------- */
 function startPush(mode,shop,fix){state='push';P.v=0;P.stats.pushes++;
   P.push={mode,shop,fix,pv:0,helpers:[],next:rnd(.6,2),max:Math.random()<.12?0:ri(1,4),tries:0,from:P.z,leaveAt:110,called:0,t:0};
-  driver.visible=true;driver.userData.pose='push';$('#pushUI').hidden=false;$('#bClutch').hidden=true;$('#ctl').hidden=true;
+  oneShot('Car_Door_Open',.8);driver.visible=true;driver.userData.pose='push';$('#pushUI').hidden=false;$('#bClutch').hidden=true;$('#ctl').hidden=true;
   shout(mode==='start'?'زق لحد ما تسرع، وبعدين دخّل تانية!':'يلا.. زُق!')}
 function pushTap(){if(state!=='push')return;const pu=P.push;pu.pv=Math.min(4.6,pu.pv+.34/P.car.weight);sThud()}
 function newHelper(){let best=null,bd=45;
@@ -170,7 +270,7 @@ function clutch(){const pu=P.push;if(!pu||pu.mode!=='start'||pu.pv<2.4)return;pu
 function endPush(next){const pu=P.push;
   pu.helpers.forEach(h=>{h.mode='leave';h.tx=Math.random()<.7?8.6:-8.6;h.pushing=false;h.g.userData.pose=''});
   if(pu.helpers.length)shout(pick(['متشكر يا رجالة!','تسلم إيديكم يا جماعة','ربنا يخليكم']),'good');
-  driver.visible=false;driver.userData.pose='';$('#pushUI').hidden=true;P.push=null;P.h=0;if(state==='push')state='dialog';next()}
+  oneShot('Car_Door_Close',.8);driver.visible=false;driver.userData.pose='';$('#pushUI').hidden=true;P.push=null;P.h=0;if(state==='push')state='dialog';next()}
 
 /* ---------- خبط الناس والبوليس ---------- */
 let CROWD=[];
@@ -185,12 +285,11 @@ function hitPed(p){const kmh=P.v*3.6;sThud();sScreech();shake=.6;p.mode='down';p
     {t:'ادفع التعويض وخلّصها ودّي',cost:comp,dis:comp>P.money,f:()=>{pay(comp);personGetUp(p.g);setTimeout(()=>{p.mode='limp';p.tx=p.x>0?8.6:-8.6},900);releaseCrowd();shout('الحمد لله إنها جت على قد كده','good');state='drive'}},
     {t:'مش معايا',sub:'هيطلبولك البوليس',f:()=>arrest('مادفعتش التعويض')}]),1000)}
 function arrest(why){state='arrest';P.v=0;P.arrestWhy=why;hornOff();
-  const c=carModel('police',null,[1.12,1.1,1.7]);scene.add(c.g);
-  POLICE={g:c.g,x:5.15,z:P.z+70,v:14,L:c.L,W:c.W,phase:'drive',t:0,lights:[]};
-  c.g.traverse(o=>{if(o.isMesh&&/lightBlue/.test(o.material.name)){o.material=o.material.clone();POLICE.lights.push(o.material)}});
+  const c=carInfo(buildVehicle('police'),true);scene.add(c.g);
+  POLICE={g:c.g,x:5.15,z:P.z+70,v:14,L:c.L,W:c.W,phase:'drive',t:0,lights:c.lights||[]};
   sirenOn();shout('البوليس جاي!!','bad')}
 function updPolice(dt){const Q=POLICE;Q.t+=dt;
-  for(const m of Q.lights)m.color.setHex(Math.floor(Q.t*4)%2?0x2050ff:0xff2020);
+  Q.lights.forEach((m,i)=>m.emissiveIntensity=(Math.floor(Q.t*5)+i)%2?2.5:.2);
   if(Q.phase==='drive'){const tz=P.z+P.L/2+Q.L/2+1.6,tx=Math.min(6.1,P.x);Q.x+=(tx-Q.x)*Math.min(1,dt*1.5);const gap=Q.z-tz;Q.v=clamp(gap*1.2,0,14);Q.z-=Q.v*dt;
     if(gap<.2){Q.phase='out';Q.t=0;const o=makePerson('man',{top:'#1e2030',bottom:'#1e2030',hair:'#1d1712'});const p=[Q.x-Q.W/2-.5,Q.z];o.position.set(p[0],0,p[1]);scene.add(o);Q.off=o;
       driver.visible=true;const dp=carPt(-P.W/2-.6,-.2);driverPos(dp[0],dp[1]);driver.rotation.y=Math.PI;setAnim(driver,'idle')}}
@@ -217,17 +316,11 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   if(P.engine){P.fuel=Math.max(0,P.fuel-c.cons*ds/1000);
     const r=P.v/c.top;let dT=(r>.68?(r-.6)*13*c.heat:-5)*dt;if(f&&f.heat)dT+=7*dt;P.temp=clamp(P.temp+dT,25,100)}
   else P.temp=Math.max(25,P.temp-3*dt);
-  for(const b of bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2;shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
+  for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2;shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
       if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.05)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','exhaust','plugs'])),600)}else{P.bv=1.2;sBump()}}
-  for(const h of holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
+  for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
   P.lastZ0=P.z;
-  P.crashCd-=dt;
-  for(const t of TR){if(Math.abs(t.x-P.x)<(t.W+P.W)/2*.92&&Math.abs(t.z-P.z)<(t.L+P.L)/2*.95){
-    if(P.crashCd<=0){P.crashCd=2;const sp=Math.abs(P.v-(t.dir===1?t.v:-t.v));
-      if(sp>2.5){const cost=Math.min(P.money,Math.round((80+sp*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
-        if(!P.fault&&state==='drive'&&Math.random()<sp*.03)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','alt','exhaust'])),700)}
-      else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}
-    P.v=0;P.z+=t.z<P.z?.25:-.25;t.v=Math.min(t.v,1)}}
+  P.crashCd-=dt;collide(dt);
   // خبط المشاة
   if(state==='drive'||state==='stalled')for(const p of PEDS){if(p.mode==='down'||p.mode==='helper'||p.mode==='busy')continue;
     if(Math.abs(p.x-P.x)<P.W/2+.28&&Math.abs(p.z-P.z)<P.L/2+.3){if(P.v>1.3){hitPed(p);break}else p.x+=p.x>P.x?.06:-.06}}
@@ -258,6 +351,7 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
   const a=1-Math.exp(-dt*k);cam.position.lerp(cp,a);lkS.lerp(lk,a);
   if(shake>0){shake=Math.max(0,shake-dt*1.6);cam.position.x+=rnd(-1,1)*shake*.25;cam.position.y+=rnd(-1,1)*shake*.25}
   cam.lookAt(lkS)}
+const ICO=new THREE.IcosahedronGeometry(1,1),UB=new THREE.BoxGeometry(1,1,1),EMC={},EM=c=>EMC[c]||(EMC[c]=new THREE.MeshBasicMaterial({color:c}));
 const SMOKE=[];for(let k=0;k<26;k++){const m=new THREE.Mesh(ICO,new THREE.MeshLambertMaterial({color:0x777777,transparent:true,opacity:0,depthWrite:false}));m.visible=false;scene.add(m);SMOKE.push({m,life:0})}
 const SPARKS=[];for(let k=0;k<40;k++){const m=new THREE.Mesh(UB,EM(0xffd24a));m.scale.setScalar(.03);m.visible=false;scene.add(m);SPARKS.push({m,life:0,v:new THREE.Vector3()})}
 let smokeT=0;
@@ -284,7 +378,7 @@ function hud(){
   let a=null;
   if(state==='drive'){
     if(P.target&&Math.abs(P.z-P.target.z)<11&&P.x>4.2&&P.v<3.5)a={t:'ادخل '+SHOP[P.target.type].n,f:()=>arrive(P.target)};
-    else if(!P.fault){const st=shops.find(s=>s.type==='fuel'&&Math.abs(P.z-s.z)<11);if(st&&P.x>4.2&&P.v<3.5&&P.fuel<P.car.tank-1)a={t:'فوّل من البنزينة',f:()=>{P.v=0;refuel(false)}}}}
+    else if(!P.fault){const st=W.shops.find(s=>s.type==='fuel'&&Math.abs(P.z-s.z)<11);if(st&&P.x>4.2&&P.v<3.5&&P.fuel<P.car.tank-1)a={t:'فوّل من البنزينة',f:()=>{P.v=0;refuel(false)}}}}
   const ab=$('#act');if(a){if(lastAct!==a.t){ab.textContent=a.t;lastAct=a.t}ab.onclick=()=>{ab.hidden=true;a.f()};ab.hidden=false}else{ab.hidden=true;lastAct=''}
   $('#ctl').hidden=!(state==='drive'||state==='stalled')}
 
@@ -300,13 +394,13 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
     if(driver.visible)updPerson(driver,dt);if(R&&R.mech)updPerson(R.mech,dt);
     P.bv-=P.bounce*60*dt+P.bv*6*dt;P.bounce=clamp(P.bounce+P.bv*dt,-.12,.25);
     const m=P.mesh;m.g.position.set(P.x,0,P.z);m.g.rotation.y=P.h;
-    m.body.position.y=.2*P.car.s[1]+P.bounce+(P.jack||0)+(P.engine&&state!=='menu'?Math.sin(T*(P.rpm/60*2*6.28)/6)*.006:0);m.body.rotation.z=(P.fault&&P.fault.id==='tire'?-.035:0)-(P.jack||0)*.25;
-    for(const w of m.wheels)w.rotation.x-=P.v*dt/(.3*P.car.s[1]);
+    m.body.position.y=P.bounce+(P.jack||0)+(P.engine&&state!=='menu'?Math.sin(T*(P.rpm/60*2*6.28)/6)*.006:0);m.body.rotation.z=(P.fault&&P.fault.id==='tire'?-.035:0)-(P.jack||0)*.25;
+    for(const w of m.wheels)w.rotation.x-=P.v*dt/m.r;
     const rough=P.fault&&(P.fault.def.drive||P.fault.id==='exhaust');
     engineSound(P.engine&&state!=='menu'&&state!=='over',P.rpm,P.thr,!!rough,P.fault&&P.fault.id==='exhaust');
     camUpd(dt);
     hudT-=dt;if(hudT<0&&state!=='menu'){hudT=.1;hud()}}
-  renderer.render(scene,cam);requestAnimationFrame(loop)}
+  sunFollow(P?P.x:0,P?P.z:0);draw();requestAnimationFrame(loop)}
 
 /* ---------- البداية والنهاية ---------- */
 function getBest(){try{return JSON.parse(localStorage.getItem('ta3bana_best')||'{}')}catch(e){return {}}}
@@ -357,6 +451,29 @@ addEventListener('blur',()=>{for(const k in K)K[k]=0;hornOff()});
 
 // التحميل
 Promise.race([Promise.all([document.fonts.load('40px Lalezar'),document.fonts.load('20px Cairo')]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})
-  .then(()=>loadAssets(p=>{$('#ldBar').style.width=Math.round(p*100)+'%'}))
-  .then(()=>{$('#loading').hidden=true;menu();requestAnimationFrame(loop)})
-  .catch(e=>{$('#ldT').textContent='حصلت مشكلة في تحميل الموديلات.. اعمل تحديث للصفحة';console.error(e)});
+  .then(()=>loadPeople(p=>{$('#ldBar').style.width=Math.round(p*90)+'%'}))
+  .then(()=>{menu();return loadTexturesReady()})
+  .then(()=>{$('#ldBar').style.width='100%';$('#loading').hidden=true;requestAnimationFrame(loop)})
+  .catch(e=>{$('#ldT').textContent='حصلت مشكلة في التحميل.. اعمل تحديث للصفحة';console.error(e)});
+
+// تصادم بدوايرتين لكل عربية: بيزق العربيتين بعيد عن بعض من غير ما اللعبة تقف
+function circles(x,z,h,L,W){const c=Math.cos(h),s=Math.sin(h),d=L/2-W/2;return [[x-s*d,z-c*d],[x+s*d,z+c*d]]}
+function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
+  const others=[...TR.map(t=>({o:t,x:t.x,z:t.z,h:t.dir===1?0:Math.PI,L:t.L,W:t.W,dyn:1})),...W.solids.map(s=>({o:s,x:s.x,z:s.z,h:Math.PI,L:s.L,W:s.W}))];
+  if(POLICE)others.push({o:POLICE,x:POLICE.x,z:POLICE.z,h:0,L:POLICE.L,W:POLICE.W});
+  for(const q of others){if(Math.abs(q.z-P.z)>8||Math.abs(q.x-P.x)>4)continue;const qc=circles(q.x,q.z,q.h,q.L,q.W),qr=q.W/2+.05;
+    let hit=null;for(const a of pc)for(const b of qc){const dx=a[0]-b[0],dz=a[1]-b[1],d=Math.hypot(dx,dz),pen=pr+qr-d;if(pen>0&&(!hit||pen>hit.pen))hit={pen,nx:dx/(d||1),nz:dz/(d||1)}}
+    if(!hit)continue;
+    // فك التداخل
+    const k=q.dyn?.6:1;P.x+=hit.nx*hit.pen*k;P.z+=hit.nz*hit.pen*k;if(q.dyn){q.o.x-=hit.nx*hit.pen*.4;q.o.z-=hit.nz*hit.pen*.4;q.o.lane=q.o.x;q.o.v=Math.min(q.o.v,1)}
+    // السرعة في اتجاه الخبطة
+    const vx=-Math.sin(P.h)*P.v,vz=-Math.cos(P.h)*P.v,vn=vx*hit.nx+vz*hit.nz;const rel=Math.abs(vn-(q.dyn?(q.o.dir===1?-q.o.v:q.o.v)*hit.nz:0));
+    if(vn<0)P.v=Math.max(0,P.v*.55);
+    if(P.crashCd<=0&&rel>.8){P.crashCd=1.5;
+      if(rel>2.5){const cost=Math.min(P.money,Math.round((80+rel*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
+        if(!P.fault&&state==='drive'&&Math.random()<rel*.03)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','alt','exhaust'])),700)}
+      else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
+
+// زرار الجودة
+{const b=$('#qBtn');const names=['خفيفة','متوسطة','عالية'];b.textContent='الجودة: '+names[QUALITY]+' — غيّر';b.onclick=()=>setQuality((QUALITY+2)%3)}
+window.__g={arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
