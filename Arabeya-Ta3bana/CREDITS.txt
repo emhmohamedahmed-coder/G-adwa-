@@ -1,0 +1,4 @@
+عربية تعبانة — مصادر الموديلات
+- موديلات العربيات: Car Kit من Kenney (kenney.nl) — رخصة CC0 (ملكية عامة)
+- موديلات الناس: Animated Human / Animated Woman من Quaternius (quaternius.com) — رخصة CC0 (ملكية عامة)
+- كل الأصوات متولّدة بالكود (Web Audio) من غير ملفات صوت.
