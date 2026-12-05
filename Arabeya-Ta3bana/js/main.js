@@ -632,7 +632,7 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-window.__g={showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 
 /* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
 let inside=false;

@@ -105,7 +105,7 @@ const lerpPts = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i =
 // stations: مصفوفة x، section(x) => [[z,y],...] من تحت-النص لحد فوق-النص (جنب واحد)، part(x, segIndex, nSeg) => مفتاح خامة أو null (فتحة)
 function loft(stations, section, part, mats, cap) {
   const rings = stations.map(x => { const s = section(x), full = [...s.map(p => [p[0], p[1]]), ...s.slice(0, -1).reverse().map(p => [-p[0], p[1]])]; return { x, s: full, n: s.length } });
-  const by = {}; const push = (k, a, b, c2) => { (by[k] || (by[k] = [])).push(...a, ...b, ...c2) };
+  const by = {}; const push = (k, a, b, c2) => { const v = [...a, ...b, ...c2]; if (v.some(q => !isFinite(q))) return; const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c2[0] - a[0], vy = c2[1] - a[1], vz = c2[2] - a[2]; if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) < 1e-9) return; (by[k] || (by[k] = [])).push(...v) };
   const P = (r, j) => [r.s[j][0], r.s[j][1], -r.x];
   for (let i = 0; i < rings.length - 1; i++) { const A = rings[i], B = rings[i + 1], m = A.s.length, n = A.n;
     for (let j = 0; j < m - 1; j++) { const seg = j < n - 1 ? j : (m - 2 - j); const k = part((A.x + B.x) / 2, seg, n - 1); if (!k) continue;
@@ -120,7 +120,7 @@ function loft(stations, section, part, mats, cap) {
 }
 function mergeVerts(geo) { try { const t = mergeVertices(geo, 1e-4); t.computeVertexNormals(); return t } catch (e) { return geo } }
 function tube(pts, r, mat, p) { const curve = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(q[0], q[1], q[2])), false, 'catmullrom', .1); return mesh(new THREE.TubeGeometry(curve, Math.max(4, pts.length * 4), r, 8, false), mat, p) }
-function sedanShape(S) {
+export function sedanShape(S) {
   const { L, W, r } = S, hl = L / 2, xf = S.wb / 2, xr = -S.wb / 2, y0 = S.ground, belt = S.belt, [cr, rr, rf, cf] = S.cabin;
   const top = [[-hl, S.trunkRear - .07], [-hl + .07, S.trunkRear], [-hl + .3, belt - .01], [cr, belt], [cf, belt], [hl - .32, S.hoodFront + .035], [hl - .07, S.hoodFront], [hl, S.hoodFront - .07]];
   const R = r + .075, arch = [xf, xr];
@@ -142,7 +142,7 @@ function buildBodyV2(S, paint, body) {
   const hood = new THREE.Group(); hood.position.set(0, y0h, -(cf + .005)); body.add(hood);
   const hg = loft(hst, x => [[sh.halfW(x) * .955 - .012, hsec(x)[0][1] - .004], ...hsec(x).slice(1)], () => 'p', { p: paint });
   const hu = loft(hst, x => [[sh.halfW(x) * .955 - .012, hsec(x)[0][1] - .016], ...hsec(x).slice(1).map(([z, y]) => [z, y - .014])], () => 'u', { u: MAT.under() });
-  hu.children.forEach(o => { o.geometry.index ? null : 0; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 3) { const t = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)]; p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, ...t) } o.geometry.computeVertexNormals() });
+  hu.children.forEach(o => { const g = o.geometry, ix = g.index; if (ix) { for (let i = 0; i + 2 < ix.count; i += 3) { const t = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, t) } ix.needsUpdate = true } else { const p = g.attributes.position; for (let i = 0; i + 2 < p.count; i += 3) { const t = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)]; p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, ...t) } } g.computeVertexNormals() });
   for (const grp of [hg, hu]) { grp.position.set(0, -y0h, cf + .005); hood.add(grp) }
   // الكابينة: إزاز مايل + سقف مقوّس + عواميد
   const cw = S.W - .16, roofL = [[cr, belt], [rr, S.roof], [rf, S.roof], [cf, belt]], gst = [];

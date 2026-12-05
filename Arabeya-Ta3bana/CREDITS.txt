@@ -7,3 +7,4 @@
 
 Animals (Donkey, Horse): Quaternius — Ultimate Animated Animal Pack, CC0 (quaternius.com)
 Engine sounds (engine_idle, engine_high): generated with ElevenLabs Sound Effects on the owner's account.
+N8AO (ambient occlusion) by N8python — MIT; postprocessing by vanruesc — Zlib. Loaded from jsDelivr.
