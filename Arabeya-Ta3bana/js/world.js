@@ -135,13 +135,24 @@ const AD = ['كوبري ٦ أكتوبر', 'المحور', 'الطريق الدا
 function chooseShop(d) { let best = null, ov = 0; for (const k in SHOP) { const o = d - (W.lastShop[k] ?? -SHOP[k].gap * rnd(.3, .8)) - SHOP[k].gap; if (o > ov) { ov = o; best = k } } return best }
 
 function windowAt(B, s, X, y, z, ww, wh, kind) {
-  // برواز + إزاز + شيش
-  B.add(mbox(.12, wh + .16, ww + .16, 1), mats.frame(), X - s * .02, y, z);
-  B.add(G.box, mats.winGlass(), X - s * .07, y, z, 0, .02, wh, ww);
-  if (kind === 1) { for (const k of [-1, 1]) B.add(G.box, Math.random() < .5 ? mats.wood() : mats.woodG(), X - s * .1, y, z + k * ww / 4, 0, .04, wh, ww / 2 - .02) }
-  else if (kind === 2) { B.add(G.box, mats.wood(), X - s * .1, y + wh * .25, z, 0, .04, wh * .5, ww) }
-  B.add(G.box, mats.slab(), X - s * .12, y - wh / 2 - .08, z, 0, .2, .06, ww + .2);
+  // برواز بارز حوالين فتحة غويطة: الإزاز لجوه والبرواز طالع لبره (بيعمل ضل حقيقي)
+  const fd = .17, fw = .11, fx = X - s * fd / 2;
+  B.add(G.box, mats.frame(), fx, y + wh / 2 + fw / 2, z, 0, fd, fw, ww + fw * 2);
+  B.add(G.box, mats.frame(), fx, y - wh / 2 - fw / 2, z, 0, fd, fw, ww + fw * 2);
+  for (const k of [-1, 1]) B.add(G.box, mats.frame(), fx, y, z + k * (ww / 2 + fw / 2), 0, fd, wh, fw);
+  B.add(G.box, mats.dark(), X - s * .01, y, z, 0, .02, wh, ww);
+  B.add(G.box, mats.winGlass(), X - s * .03, y, z, 0, .02, wh * .96, ww * .96);
+  B.add(G.box, mats.frame(), X - s * .04, y, z, 0, .03, wh, .05);
+  if (kind === 1) { for (const k of [-1, 1]) { const op = Math.random() < .3; B.add(G.box, Math.random() < .5 ? mats.wood() : mats.woodG(), op ? X - s * (fd + .02) : X - s * .07, y, op ? z + k * (ww * .75 + fw) : z + k * ww / 4, 0, op ? .04 : .04, wh, ww / 2 - .02) } }
+  else if (kind === 2) { B.add(G.box, mats.wood(), X - s * .06, y + wh * .25, z, 0, .04, wh * .5, ww) }
+  B.add(G.box, mats.slab(), X - s * .16, y - wh / 2 - fw - .03, z, 0, .32, .07, ww + .34);   // عتبة بارزة
+  B.add(G.box, mats.slab(), X - s * .13, y + wh / 2 + fw + .06, z, 0, .26, .12, ww + .4);    // عتب فوق الشباك
+  if (Math.random() < .55) B.add(G.plane, streakMat(), X - s * .005, y - wh / 2 - .75, z, -s * Math.PI / 2, ww * .9, 1.3, 1); // سيلان مية تحت الشباك
 }
+let _streak; function streakMat() { if (_streak) return _streak; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+  for (let k = 0; k < 26; k++) { const px = Math.random() * 64, gr = x.createLinearGradient(0, 0, 0, 40 + Math.random() * 88); gr.addColorStop(0, `rgba(45,35,25,${.15 + Math.random() * .25})`); gr.addColorStop(1, 'rgba(45,35,25,0)'); x.fillStyle = gr; x.fillRect(px, 0, 1 + Math.random() * 4, 128) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return _streak = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 }) }
 let _grime, _stain;
 function grimeMat() { if (_grime) return _grime; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
   const gr = x.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(40,30,20,.7)'); gr.addColorStop(.35, 'rgba(40,30,20,.32)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 128);
@@ -203,6 +214,13 @@ function buildBuilding(B, s, cz, w, i, type) {
       } else windowAt(B, s, X, y, z, 1.25, 1.35, wk === 0 ? 1 : wk === 1 ? 2 : (Math.random() < .5 ? 1 : 0));
       if (Math.random() < .22) { B.add(mbox(.55, .42, .8, 1), mats.ac(), X - s * .3, y - 1.0, z + .75); }
     } }
+  // كرانيش بين الأدوار + عواميد على الأطراف + كورنيش السطح
+  const trim = shade('#' + new THREE.Color(WT).getHexString(), -.14), trimC = new THREE.Color(trim).getHex();
+  for (let f = 1; f < fl; f++) B.add(mbox(.16, .16, w + .1, 1), wm, X - s * .08, f * 3.1 - .05, cz, 0, 1, 1, 1, 0, 0, trimC);
+  for (const k of [-1, 1]) B.add(mbox(.14, h - 3.6, .42, 1), wm, X - s * .07, 3.6 + (h - 3.6) / 2, cz + k * (w / 2 - .21), 0, 1, 1, 1, 0, 0, trimC);
+  B.add(mbox(.4, .28, w + .3, 1), wm, X - s * .2, h + .12, cz, 0, 1, 1, 1, 0, 0, trimC); B.add(mbox(.3, .1, w + .2, 1), mats.slab(), X - s * .15, h - .07, cz);
+  // دش على بلكونات/شبابيك
+  if (Math.random() < .5) { const dy = rnd(1, fl - 1) * 3.1 + 2.6; B.add(G.cyl, mats.ac(), X - s * .5, dy, cz + rnd(-w / 3, w / 3), 0, .7, .05, .7, 0, s * 1.2) }
   // السطح: خزانات ودِش وعواميد خرسانة
   B.add(G.box, mats.slab(), s * (10.5 + d / 2), h + .5, cz - w / 2 + .1, 0, d, 1, .2); B.add(G.box, mats.slab(), s * (10.5 + .1), h + .5, cz, 0, .2, 1, w);
   for (let q = 0; q < ri(1, 3); q++) B.add(G.cyl, mats.tank(), s * rnd(12, 19), h + .7, cz + rnd(-w / 2 + 1, w / 2 - 1), 0, 1, 1.3, 1);

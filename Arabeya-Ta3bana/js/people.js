@@ -56,7 +56,7 @@ export function personGetUp(p) { const u = p.userData; u.fallTo = 0; if (u.A.dea
 // ---------- الحيوانات وعربيات الكارو ----------
 export function makeAnimal(kind) { const src = SRC[kind], inner = SkeletonUtils.clone(src.scene);
   inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } });
-  inner.scale.setScalar(kind === 'horse' ? .62 : .5); if (kind === 'donkey') inner.rotation.y = Math.PI; const g = new THREE.Group(); g.add(inner);
+  inner.scale.setScalar(kind === 'horse' ? .62 : .5); inner.rotation.y = Math.PI; const g = new THREE.Group(); g.add(inner);
   const sh = new THREE.Mesh(blobGeo, shadowMat); sh.scale.set(1.4, 1, 2.4); sh.position.y = .02; g.add(sh);
   const mixer = new THREE.AnimationMixer(inner), A = {}; for (const n of ['Walk', 'Idle', 'Gallop', 'Eating']) { const c = src.animations.find(a => a.name === n); if (c) A[n] = mixer.clipAction(c) }
   A.Walk.play(); mixer.update(Math.random()); g.userData = { mixer, A, inner, cur: A.Walk }; return g }
@@ -88,3 +88,27 @@ export function makeBeggar() { const p = makePerson('man', { top: pick(['#6b5a44
   p.userData.beg = 1; if (Math.random() < .55) p.userData.pose = 'sit'; const cup = new THREE.Mesh(cupG, cupM); cup.castShadow = true; p.userData.cup = cup; return p }
 const _v = new THREE.Vector3();
 export function updBeggar(p, dt) { updPerson(p, dt); const u = p.userData; u.bones.hand.getWorldPosition(_v); u.cup.position.copy(_v); u.cup.position.y -= .02 }
+// موتوسيكل (صيني رخيص) عليه سواق، وساعات راكب ورا
+const motoMats = { body: [0xb01818, 0x1a1a1a, 0x1d3f8a, 0x6a6a6a].map(c => new THREE.MeshStandardMaterial({ color: c, metalness: .5, roughness: .35 })), chrome: new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: .2 }), dark: new THREE.MeshStandardMaterial({ color: 0x151515, roughness: .7 }), seat: new THREE.MeshStandardMaterial({ color: 0x222020, roughness: .6 }) };
+export function buildMoto() {
+  const g = new THREE.Group(), bm = pick(motoMats.body), wheels = [];
+  for (const z of [-.68, .62]) { const w = new THREE.Group(); w.position.set(0, .3, z); g.add(w); wheels.push(w);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(.25, .065, 10, 24), tireM); t.rotation.y = Math.PI / 2; t.castShadow = true; w.add(t);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, .06, 16).rotateZ(Math.PI / 2), motoMats.chrome); w.add(r);
+    for (let k = 0; k < 6; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.012, .36, .012), motoMats.dark); sp.rotation.x = k * Math.PI / 6; w.add(sp) } }
+  const fork = bx(g, .05, .62, .05, motoMats.chrome, 0, .58, -.58); fork.rotation.x = -.35;
+  bx(g, .12, .12, 1.0, bm, 0, .58, 0).rotation.x = .12;                       // الشاسيه
+  const tank = new THREE.Mesh(new THREE.SphereGeometry(.18, 14, 10), bm); tank.scale.set(.85, .7, 1.4); tank.position.set(0, .82, -.22); tank.castShadow = true; g.add(tank);
+  bx(g, .26, .09, .62, motoMats.seat, 0, .86, .25);
+  bx(g, .26, .28, .32, motoMats.dark, 0, .45, .02);                           // الماتور
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .7, 10).rotateX(Math.PI / 2), motoMats.chrome); ex.position.set(.16, .35, .35); g.add(ex);
+  bx(g, .7, .03, .03, motoMats.chrome, 0, 1.05, -.62);                        // الجادون
+  const hl = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .07, 16).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xfff6dc, emissive: 0xfff1c0, emissiveIntensity: .4 })); hl.position.set(0, .92, -.74); g.add(hl);
+  bx(g, .12, .06, .04, new THREE.MeshStandardMaterial({ color: 0xb01818, emissive: 0x600000 }), 0, .8, .62);
+  bx(g, .3, .04, .5, bm, 0, .62, .62).rotation.x = -.2;                       // الرفرف الوراني
+  const people = [], rider = makePerson('man', { top: pick(['#2b2b2b', '#5a6e8a', '#e8e6df', '#8a2a20']), bottom: pick(['#2d3340', '#3a4a6b', '#4a4036']) });
+  rider.userData.pose = 'sitcart'; rider.userData.reins = 1; rider.position.set(0, .76, .12); g.add(rider); people.push(rider);
+  if (Math.random() < .35) { const p2 = makePerson(Math.random() < .4 ? 'woman' : 'man', {}); p2.userData.pose = 'sitcart'; p2.position.set(0, .8, .5); g.add(p2); people.push(p2) }
+  const sh = new THREE.Mesh(blobGeo, shadowMat); sh.scale.set(.5, 1, 1.3); sh.position.y = .02; g.add(sh);
+  g.userData = { L: 1.9, W: .8, people, update: (dt, v, near) => { for (const w of wheels) w.rotation.x -= v * dt / .3; if (near) for (const p of people) updPerson(p, dt) } };
+  return g }

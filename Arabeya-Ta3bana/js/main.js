@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, cam, draw, sunFollow, isTouch, QUALITY, setQuality, loadTexturesReady, renderer, CURVE } from './render.js';
 import { W, ensureSegments as ensureSeg, resetWorld, findShop as findShopW } from './world.js';
 import { buildVehicle, CAR_COLORS, flatten, addCockpit, MAT } from './cars.js';
-import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT, buildCart, makeBeggar, updBeggar } from './people.js';
+import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT, buildCart, buildMoto, makeBeggar, updBeggar } from './people.js';
 import { AU, audioInit, engineSound, starterSound, hornOn, hornOff, farHorn, sirenOn, sirenOff, oneShot, sCrash, sThud, sBump, sClank, sWeld, sCash, sScreech, sCough, setMute } from './audio.js';
 import { START_MONEY, FUEL_PRICE, SEG, AHEAD, SHARE_URL, HIT_ARREST_KMH, CARS, SHOP, FAULTS, L_HELP, L_HONK, L_CRASH, L_FAHL, L_OK, L_MECH } from './config.js';
 
@@ -29,9 +29,10 @@ function flattenBody(body) { const keep = body.children.filter(c => !c.isMesh), 
 let P=null,state='loading',T=0,selCar=0,shake=0,R=null,POLICE=null;
 // ================= المرور والناس في الشارع =================
 const TR=[];
-const VTYPES=[['micro',.15],['car',.25],['taxi',.08],['tuk',.15],['pickup',.05],['suzuki',.04],['bus',.06],['ramses',.05],['horse',.07],['donkey',.07],['taxiw',.03]];
+const VTYPES=[['micro',.15],['car',.25],['taxi',.08],['tuk',.15],['pickup',.05],['suzuki',.04],['bus',.06],['ramses',.05],['horse',.07],['donkey',.07],['taxiw',.03],['moto',.09]];
 function pickType(){let r=Math.random();for(const [t,w] of VTYPES){if((r-=w)<0)return t}return 'car'}
 function makeVeh(type){if(type==='horse'||type==='donkey'){const c=buildCart(type);return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update,cart:1}}
+  if(type==='moto'){const c=buildMoto();return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update}}
   const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
 function laneFree(x,z,gap){for(const t of TR)if(Math.abs(t.x-x)<1.8&&Math.abs(t.z-z)<gap)return false;
   if(P&&Math.abs(P.x-x)<1.9&&Math.abs(P.z-z)<gap+4)return false;return true}
@@ -46,7 +47,7 @@ function placeVeh(t,first){
 function showcase(list){for(const t of TR)scene.remove(t.g);TR.length=0;for(const [type,dir,x,dz] of list){const v=makeVeh(type);const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:false,vmax:0,v:0,x,z:P.z+dz,lane:x,block:0,honk:99,anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t)}}
 function makeTraffic(){for(const t of TR){scene.remove(t.g);t.g.traverse(o=>o.geometry&&o.geometry.dispose())}TR.length=0;
   const add=(dir,wrong)=>{const type=wrong?'tuk':pickType(),v=makeVeh(type);
-    const vmax=v.cart?rnd(1.6,2.6):type==='tuk'?rnd(4,6.5):type==='bus'?rnd(7,10):type==='micro'?rnd(9.5,13):rnd(8,12);
+    const vmax=v.cart?rnd(1.6,2.6):type==='tuk'?rnd(4,6.5):type==='bus'?rnd(7,10):type==='moto'?rnd(10,15):type==='micro'?rnd(9.5,13):rnd(8,12);
     const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:!!wrong,vmax,v:0,x:0,z:0,lane:0,block:0,honk:rnd(1,4),anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t);placeVeh(t,true)};
   for(let k=0;k<7;k++)add(1);for(let k=0;k<7;k++)add(-1)}
 function obstacles(){const o=TR.map(t=>({x:t.x,z:t.z,L:t.L,W:t.W,v:t.v,dir:t.dir,me:t}));
@@ -64,7 +65,7 @@ function updTraffic(dt){const ob=obstacles();
     t.v+=clamp(want-t.v,-9*dt,2.6*dt);t.v=Math.max(0,t.v);
     if(lead&&gap<8&&t.v<1.2){t.block+=dt;
       if((lead.player||lead.ped)&&state!=='menu'){t.honk-=dt;if(t.honk<0){t.honk=rnd(2.5,5);farHorn(Math.abs(t.z-P.z));if(lead.player&&Math.random()<.45&&Math.abs(t.z-P.z)<25)shout(pick(L_HONK))}}
-      if(t.block>1.4&&!t.wrong&&!t.cart){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9)){t.lane=nl;t.block=0}}}
+      if(t.block>(t.type==='moto'?.4:1.4)&&!t.wrong&&!t.cart){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9)){t.lane=nl;t.block=0}}}
     else t.block=0;
     if(Math.abs(t.x-t.lane)>.01)t.x+=clamp(t.lane-t.x,-2.4*dt,2.4*dt);
     t.z+=fwd*t.v*dt;
@@ -381,7 +382,11 @@ let smokeT=0;
 function puff(x,y,z,col,sz,vy){const s=SMOKE.find(s=>s.life<=0);if(!s)return;s.life=1;s.vy=vy;s.sz=sz;s.m.material.color.setHex(col);s.m.position.set(x,y,z);s.m.visible=true}
 function spark(car,n,weld){const p=weld?carPt(rnd(-.3,.3),P.L/2-.2):carPt(rnd(-.4,.4),-P.L/2+.5);const y=weld?.25:(car.hoodY||.8)+.15;
   for(let i=0;i<n;i++){const s=SPARKS.find(s=>s.life<=0);if(!s)return;s.life=rnd(.3,.7);s.m.position.set(p[0],y,p[1]);s.v.set(rnd(-1.5,1.5),rnd(1,3),rnd(-1.5,1.5));s.m.visible=true;s.m.material=EM(weld?0xbfe0ff:0xffd24a)}}
+function burstAt(x,y,z,n){for(let i=0;i<n;i++){const s=SPARKS.find(s=>s.life<=0);if(!s)return;s.life=rnd(.25,.6);s.m.position.set(x,y,z);s.v.set(rnd(-3,3),rnd(1,4),rnd(-3,3));s.m.visible=true;s.m.material=EM(0xffc040)}}
 function updFx(dt){smokeT-=dt;const f=P.fault&&P.fault.def;
+  // دخان الفرامل الجامدة وتراب من الكاوتش
+  if(state==='drive'&&K.brake&&P.v>8&&Math.random()<dt*14){for(const sx of [-1,1]){const b=carPt(sx*P.W*.4,P.L*.3);puff(b[0],.15,b[1],0xd8d4cc,.28,.35)}}
+  if(state==='drive'&&Math.abs(P.x)>6.6&&P.v>4&&Math.random()<dt*10){const b=carPt(rnd(-.5,.5),P.L*.4);puff(b[0],.12,b[1],0xb8a080,.35,.3)}
   if(smokeT<0&&state!=='menu'){smokeT=.09;
     const front=carPt(rnd(-.3,.3),-P.L/2+.5),back=carPt(P.W*.3,P.L/2+.2);
     if(P.temp>86||(f&&(f.heat||P.fault.id==='overheat')))puff(front[0],(P.mesh.hoodY||.9)+.2,front[1],0xf2f2f2,.35,1.6);
@@ -493,7 +498,7 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
     const vx=-Math.sin(P.h)*P.v,vz=-Math.cos(P.h)*P.v,vn=vx*hit.nx+vz*hit.nz;const rel=Math.abs(vn-(q.dyn?(q.o.dir===1?-q.o.v:q.o.v)*hit.nz:0));
     if(vn<0)P.v=Math.max(0,P.v*.55);
     if(P.crashCd<=0&&rel>.8){P.crashCd=1.5;
-      if(rel>2.5){const cost=Math.min(P.money,Math.round((80+rel*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
+      if(rel>2.5){const cost=Math.min(P.money,Math.round((80+rel*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;{const cx=(P.x+q.x)/2,cz=(P.z+q.z)/2;burstAt(cx,.6,cz,Math.min(30,8+rel*3|0));for(let q=0;q<4;q++)puff(cx+rnd(-.5,.5),.4,cz+rnd(-.5,.5),0xa89a88,.4,.6)}shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
         if(!P.fault&&state==='drive'&&Math.random()<rel*.03)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','alt','exhaust'])),700)}
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
@@ -545,10 +550,10 @@ function renderFrame(){const showMir=P&&S.mirror&&['drive','stalled','dialog','p
   const W=innerWidth,H=innerHeight;
   draw();renderer.shadowMap.autoUpdate=false;
   if(showMir){placeMirrorCam();mirFrame++;
-    if(inside){if(QUALITY>=1||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);renderer.setRenderTarget(null)}}}
+    if(inside){if(QUALITY>=1||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();P.mesh.g.visible=false;renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);renderer.setRenderTarget(null);P.mesh.g.visible=true}}}
   const f=$('#mirrorF');
   if(showMir&&!inside){let mw=Math.min(W*.2,220),x=(W-mw)/2,top=isTouch?62:64;const hb=[...$('#hud').children].filter(e=>e.offsetWidth).map(e=>e.getBoundingClientRect()),hl=hb.length?Math.min(...hb.map(r=>r.left)):W,cb=$('#camB').getBoundingClientRect(),gap=hl-cb.right-14;if(gap>=130){mw=Math.min(mw,gap-8);x=cb.right+7+(gap-mw)/2;top=8}const mh=mw*.3,y=H-mh-top;
-    mcam.aspect=mw/mh;mcam.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);renderer.render(scene,mcam);renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
+    mcam.aspect=mw/mh;mcam.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);P.mesh.g.visible=false;renderer.render(scene,mcam);P.mesh.g.visible=true;renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
     if(f.hidden)f.hidden=false;f.style.cssText=`left:${x-4}px;top:${H-y-mh-4}px;width:${mw+8}px;height:${mh+8}px`}
   else if(!f.hidden)f.hidden=true;
   renderer.shadowMap.autoUpdate=true}
