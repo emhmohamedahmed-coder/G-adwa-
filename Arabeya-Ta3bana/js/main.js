@@ -326,10 +326,10 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   if(P.engine){P.fuel=Math.max(0,P.fuel-c.cons*ds/1000);
     const r=P.v/c.top;let dT=(r>.68?(r-.6)*13*c.heat:-5)*dt;if(f&&f.heat)dT+=7*dt;P.temp=clamp(P.temp+dT,25,100)}
   else P.temp=Math.max(25,P.temp-3*dt);
-  for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2;shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
+  for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2;P.pitchV=(P.pitchV||0)+1.6;shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
       if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.05)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','exhaust','plugs'])),600)}else{P.bv=1.2;sBump()}}
   for(const r of W.radars)if(!r.done&&P.lastZ0>r.z&&P.z<=r.z){r.done=1;const kmh=Math.abs(P.v)*3.6;if(kmh>60){const fine=kmh>70?600:300;pay(fine);const f=$('#flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .6s';f.style.opacity=0});oneShot('Car_Parking_Brake',.4,2);shout(`📸 الرادار صوّرك ${fmt(kmh)} كم/س على كوبري الـ٦٠.. مخالفة ${fmt(fine)} جنيه`,'bad')}else shout('عدّيت الرادار بالراحة 👌','good')}
-  for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
+  for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;P.rollV=(P.rollV||0)+(h.x>P.x?-1:1)*(P.v>6?1.4:.5);if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
   P.lastZ0=P.z;
   P.crashCd-=dt;collide(dt);
   // خبط المشاة
@@ -359,7 +359,9 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
   else if(state==='repair'&&R&&R.o){const p=R.o.mode==='rear'?carPt(-2.5,P.L/2+3):R.o.mode==='wheel'?carPt(3.8,-P.L*.3+2.5):carPt(-2.2,-P.L/2-3.4);cp.set(p[0],2.3,p[1]);lk.set(R.look[0],.8,R.look[1]);k=3}
   else if(state==='push'||P.push||state==='dialog'&&P.v<.5){cp.set(P.x-(port?5.6:4.6),port?5:2.6,P.z+(port?10:5.2));lk.set(P.x-.6,.9,P.z-1.2)}
   else if(S.cam==='in'){inside=true}
-  else{const s=Math.sin(P.h),c=Math.cos(P.h);cp.set(P.x+s*back,up,P.z+c*back);lk.set(P.x-s*9,1.1,P.z-c*9)}
+  else if(S.cam==='far'){const s=Math.sin(P.h),c=Math.cos(P.h);cp.set(P.x+s*back*1.7,up*2.3,P.z+c*back*1.7);lk.set(P.x-s*6,.6,P.z-c*6)}
+  else if(S.cam==='cine'){const s=Math.sin(P.h),c=Math.cos(P.h),sw=Math.sin(T*.15)*.8;cp.set(P.x+s*4.2+c*(2.6+sw),.75,P.z+c*4.2-s*(2.6+sw));lk.set(P.x-s*3,.9,P.z-c*3);k=2.5}
+  else{const s=Math.sin(P.h),c=Math.cos(P.h),dyn=Math.min(1.6,P.v*.06);cp.set(P.x+s*(back+dyn),up+dyn*.2,P.z+c*(back+dyn));lk.set(P.x-s*9,1.1,P.z-c*9)}
   const ck=P.mesh.cockpit;if(ck)ck.visible=inside;if(P.mesh.glassMat)P.mesh.glassMat.opacity=inside?.12:.62;
   if(inside){// كاميرا جوّه العربية: من عين السواق
     const e=P.mesh.body.localToWorld(P.mesh.eye.clone());cam.position.copy(e);const s=Math.sin(P.h),c=Math.cos(P.h),look=P.steer*.18;
@@ -382,6 +384,15 @@ let smokeT=0;
 function puff(x,y,z,col,sz,vy){const s=SMOKE.find(s=>s.life<=0);if(!s)return;s.life=1;s.vy=vy;s.sz=sz;s.m.material.color.setHex(col);s.m.position.set(x,y,z);s.m.visible=true}
 function spark(car,n,weld){const p=weld?carPt(rnd(-.3,.3),P.L/2-.2):carPt(rnd(-.4,.4),-P.L/2+.5);const y=weld?.25:(car.hoodY||.8)+.15;
   for(let i=0;i<n;i++){const s=SPARKS.find(s=>s.life<=0);if(!s)return;s.life=rnd(.3,.7);s.m.position.set(p[0],y,p[1]);s.v.set(rnd(-1.5,1.5),rnd(1,3),rnd(-1.5,1.5));s.m.visible=true;s.m.material=EM(weld?0xbfe0ff:0xffd24a)}}
+// الخبطة بتسيب أثر: بنزق رؤوس جسم العربية لجوه حوالين مكان الخبطة
+const _dv=new THREE.Vector3();
+function dent(wx,wz,depth){const body=P.mesh.body;body.updateMatrixWorld(true);const lp=body.worldToLocal(_dv.set(wx,.75,wz)).clone();
+  const list=body.children.filter(o=>o.isMesh);if(P.mesh.hood)P.mesh.hood.traverse(o=>{if(o.isMesh)list.push(o)});
+  list.forEach(o=>{if(!o.geometry||o.material===P.mesh.glassMat)return;const g=o.geometry,p=g.attributes.position;if(!p||p.count>60000)return;o.updateMatrixWorld(true);
+    const inv=new THREE.Matrix4().copy(o.matrixWorld).invert(),bw=new THREE.Matrix4().copy(body.matrixWorld);const loc=lp.clone().applyMatrix4(bw).applyMatrix4(inv);
+    const c=new THREE.Vector3(loc.x,loc.y,loc.z),dir=new THREE.Vector3(-loc.x,0,-loc.z).normalize();let ch=0;
+    for(let i=0;i<p.count;i++){_dv.fromBufferAttribute(p,i);const d=_dv.distanceTo(c);if(d<.75){const k=depth*(1-d/.75)**2*(.7+Math.random()*.6);_dv.addScaledVector(dir,k);_dv.y-=k*.3;p.setXYZ(i,_dv.x,_dv.y,_dv.z);ch=1}}
+    if(ch){p.needsUpdate=true;g.computeVertexNormals()}})}
 function burstAt(x,y,z,n){for(let i=0;i<n;i++){const s=SPARKS.find(s=>s.life<=0);if(!s)return;s.life=rnd(.25,.6);s.m.position.set(x,y,z);s.v.set(rnd(-3,3),rnd(1,4),rnd(-3,3));s.m.visible=true;s.m.material=EM(0xffc040)}}
 function updFx(dt){smokeT-=dt;const f=P.fault&&P.fault.def;
   // دخان الفرامل الجامدة وتراب من الكاوتش
@@ -423,9 +434,15 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
     ensureSegments();updTraffic(dt);updPeds(dt);updBeggars(dt);updCurve(dt);updFx(dt);updRpm(dt);
     if(driver.visible)updPerson(driver,dt);if(R&&R.mech)updPerson(R.mech,dt);
     P.bv-=P.bounce*60*dt+P.bv*6*dt;P.bounce=clamp(P.bounce+P.bv*dt,-.12,.25);
+    // تعليق: ميل لقدام/لورا مع التسارع والفرامل، وميل للجنب في اللفّة (زنبرك + مخمّد)
+    {const acc=(P.v-(P.pvPrev??P.v))/Math.max(dt,1e-3);P.pvPrev=P.v;const dh=(P.h-(P.hPrev??P.h))/Math.max(dt,1e-3);P.hPrev=P.h;
+     const soft=1+(P.car.weight-1)*.5+(P.fault&&P.fault.id==='shocks'?1:0);
+     const tp=clamp(acc*.011*soft,-.07,.05),tr=clamp(-dh*P.v*.05*soft,-.06,.06);
+     P.pitchV=(P.pitchV||0)+((tp-(P.pitch||0))*70-(P.pitchV||0)*7)*dt;P.pitch=(P.pitch||0)+P.pitchV*dt;
+     P.rollV=(P.rollV||0)+((tr-(P.roll||0))*60-(P.rollV||0)*6.5)*dt;P.roll=(P.roll||0)+P.rollV*dt}
     const m=P.mesh;m.g.position.set(P.x,0,P.z);m.g.rotation.y=P.h;
-    m.body.position.y=P.bounce+(P.jack||0)+(P.engine&&state!=='menu'?Math.sin(T*(P.rpm/60*2*6.28)/6)*.006:0);m.body.rotation.z=(P.fault&&P.fault.id==='tire'?-.035:0)-(P.jack||0)*.25;
-    for(const w of m.wheels)w.rotation.x-=P.v*dt/m.r;
+    m.body.position.y=P.bounce+(P.jack||0)+(P.engine&&state!=='menu'?Math.sin(T*(P.rpm/60*2*6.28)/6)*.006:0);m.body.rotation.z=(P.fault&&P.fault.id==='tire'?-.035:0)-(P.jack||0)*.25+(P.roll||0);m.body.rotation.x=(P.pitch||0);
+    for(const w of m.wheels){w.rotation.order='YXZ';w.rotation.x-=P.v*dt/m.r;if(w.name==='fr'||w.name==='fl')w.rotation.y+=((P.steer||0)*.45-w.rotation.y)*Math.min(1,dt*10)}
     const rough=P.fault&&(P.fault.def.drive||P.fault.id==='exhaust');
     engineSound(P.engine&&state!=='menu'&&state!=='over',P.rpm,P.thr,!!rough,P.fault&&P.fault.id==='exhaust');
     camUpd(dt);
@@ -498,12 +515,12 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
     const vx=-Math.sin(P.h)*P.v,vz=-Math.cos(P.h)*P.v,vn=vx*hit.nx+vz*hit.nz;const rel=Math.abs(vn-(q.dyn?(q.o.dir===1?-q.o.v:q.o.v)*hit.nz:0));
     if(vn<0)P.v=Math.max(0,P.v*.55);
     if(P.crashCd<=0&&rel>.8){P.crashCd=1.5;
-      if(rel>2.5){const cost=Math.min(P.money,Math.round((80+rel*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;{const cx=(P.x+q.x)/2,cz=(P.z+q.z)/2;burstAt(cx,.6,cz,Math.min(30,8+rel*3|0));for(let q=0;q<4;q++)puff(cx+rnd(-.5,.5),.4,cz+rnd(-.5,.5),0xa89a88,.4,.6)}shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
+      if(rel>2.5){const cost=Math.min(P.money,Math.round((80+rel*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;{const cx=(P.x+q.x)/2,cz=(P.z+q.z)/2;dent(cx,cz,Math.min(.14,.03+rel*.012));burstAt(cx,.6,cz,Math.min(30,8+rel*3|0));for(let q=0;q<4;q++)puff(cx+rnd(-.5,.5),.4,cz+rnd(-.5,.5),0xa89a88,.4,.6)}shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
         if(!P.fault&&state==='drive'&&Math.random()<rel*.03)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','alt','exhaust'])),700)}
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-window.__g={showcase,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={showcase,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 
 /* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
 let inside=false;
@@ -540,7 +557,8 @@ $('#setB').onclick=()=>{$('#pause').hidden=true;applyS();$('#settings').hidden=f
 $('#qBtn').onclick=()=>{applyS();$('#settings').hidden=false};
 $('#setDone').onclick=()=>{$('#settings').hidden=true;if(state==='paused')$('#pause').hidden=false};
 // الكاميرا
-function toggleCam(){S.cam=S.cam==='in'?'out':'in';saveS();applyS()}
+const CAMS=['out','in','far','cine'],CAMN={out:'ورا العربية',in:'من جوه',far:'من فوق',cine:'سينمائية'};
+function toggleCam(){S.cam=CAMS[(CAMS.indexOf(S.cam)+1)%CAMS.length];saveS();applyS();shout('🎥 كاميرا: '+CAMN[S.cam])}
 $('#camB').onclick=toggleCam;
 // المراية: من جوّه بتظهر في مراية العربية، ومن برّه فوق الشاشة
 const mirrorRT=new THREE.WebGLRenderTarget(384,128),mcam=new THREE.PerspectiveCamera(42,3,.3,160);
