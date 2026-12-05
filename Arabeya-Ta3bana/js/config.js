@@ -8,10 +8,16 @@ export const HIT_ARREST_KMH = 25;     // لو خبطت حد بسرعة أعلى 
 
 // العربيات: type = شكل العربية، paint = اللون
 export const CARS = [
+  {id:'ramses', n:'ميكروباص رمسيس', yr:1979, d:'الصفيح بيقع منه.. بس شيّال وأصيل', type:'ramses', paint:0xe9e4d6,
+   top:18, acc:3.6, rel:.5, tank:45, cons:.95, weight:1.4, parts:.75, heat:1.25, idle:740, redline:4400},
+  {id:'lanos', n:'لانوس', yr:2008, d:'أحدث واحدة في الجراج.. بس الكهربا بتاعتها نكدية', type:'lanos', paint:0xc9ccd0,
+   top:23, acc:5.2, rel:.74, tank:48, cons:.7, weight:1.0, parts:1.1, heat:.95, idle:800, redline:6200},
+  {id:'lada2106', n:'لادا ٢١٠٦', yr:1986, d:'بيچ أصلي ودبّابة روسي.. عطشانة بنزين', type:'lada', paint:0xe2d4ac,
+   top:20, acc:4.3, rel:.64, tank:39, cons:.88, weight:1.15, parts:.85, heat:1.05, idle:780, redline:5400},
+  {id:'shahin', n:'نصر شاهين', yr:1995, d:'صناعة مصرية.. كل قطعة فيها بتصلّح عند أي ميكانيكي', type:'shahin', paint:0x7e1a26,
+   top:21, acc:4.5, rel:.6, tank:47, cons:.8, weight:1.05, parts:.75, heat:1.1, idle:820, redline:5600},
   {id:'fiat', n:'فيات 128', yr:1983, d:'رخيصة في كل حاجة.. بس بتعطل كتير', type:'fiat', paint:0xe2d2a8,
    top:19, acc:4.2, rel:.55, tank:35, cons:.75, weight:.9, parts:.8, heat:1.15, idle:820, redline:5200},
-  {id:'lada', n:'لادا', yr:1991, d:'حديد روسي تقيل.. بتستحمل بس بتشرب بنزين', type:'lada', paint:0x8fb0c4,
-   top:20, acc:4.3, rel:.64, tank:39, cons:.88, weight:1.15, parts:.85, heat:1.05, idle:780, redline:5400},
   {id:'peugeot', n:'بيجو ٥٠٤', yr:1987, d:'ملك الطرق زمان.. قطع غيارها غالية', type:'peugeot', paint:0xb07a3c,
    top:21, acc:4.5, rel:.7, tank:56, cons:.85, weight:1.2, parts:1.2, heat:.95, idle:760, redline:5000},
   {id:'taxi', n:'تاكسي أبيض وإسود', yr:1988, d:'شغّال من أيام الأبيض والإسود.. وتعبان زيه', type:'taxi', paint:0x1a1a1c,

@@ -351,7 +351,11 @@ export function flatten(g) { g.updateMatrixWorld(true); const by = new Map();
 // ---------- جوّه العربية: تابلوه ودركسيون وعدادات ومراية (شكل مصري قديم) ----------
 function gaugeTex(kind) { return once('gauge' + kind, () => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
   x.fillStyle = '#111'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill(); x.strokeStyle = '#cfc8b0'; x.lineWidth = 6; x.beginPath(); x.arc(128, 128, 116, 0, 7); x.stroke();
-  x.fillStyle = '#e8e2cc'; x.font = 'bold 26px Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#e8e2cc'; x.font = 'bold 30px Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (kind === 'fuel' || kind === 'tmp') { x.font = 'bold 54px Cairo, sans-serif'; const lab = kind === 'fuel' ? ['E', 'F'] : ['C', 'H'];
+    for (let i = 0; i <= 4; i++) { const a = Math.PI * .75 + i / 4 * Math.PI * 1.5; x.save(); x.translate(128, 128); x.rotate(a); x.fillStyle = (kind === 'fuel' ? i === 0 : i === 4) ? '#ff4030' : '#e8e2cc'; x.fillRect(80, -6, 30, 12); x.restore() }
+    x.fillStyle = '#e8e2cc'; x.fillText(lab[0], 128 + Math.cos(Math.PI * .75) * 58, 128 + Math.sin(Math.PI * .75) * 58); x.fillText(lab[1], 128 + Math.cos(Math.PI * .25) * 58, 128 + Math.sin(Math.PI * .25) * 58);
+    x.font = 'bold 46px sans-serif'; x.fillText(kind === 'fuel' ? '⛽' : '🌡', 128, 190); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
   const n = kind === 'spd' ? 8 : 6; for (let i = 0; i <= n; i++) { const a = Math.PI * .75 + i / n * Math.PI * 1.5; x.save(); x.translate(128, 128); x.rotate(a); x.fillRect(86, -3, 22, 6); x.restore();
     x.fillText(kind === 'spd' ? i * 20 : i, 128 + Math.cos(a) * 64, 128 + Math.sin(a) * 64) }
   x.font = 'bold 20px Cairo, sans-serif'; x.fillText(kind === 'spd' ? 'كم/س' : 'x1000', 128, 186);
@@ -365,23 +369,34 @@ export function addCockpit(g, type) {
   const dz = e.z - .82, dy = e.y - .42;
   mesh(rbox(cw - .04, .26, .5, .05), dm, ck).position.set(0, dy, dz);
   mesh(rbox(cw - .08, .05, .44, .02), fm, ck).position.set(0, dy + .15, dz - .02); // فرو التابلوه
-  // عدادات
-  const bin = mesh(rbox(.42, .2, .14, .04), dm, ck); bin.position.set(e.x, dy + .14, dz + .2);
-  const gs = mesh(new THREE.CircleGeometry(.075, 24), new THREE.MeshBasicMaterial({ map: gaugeTex('spd') }), ck); gs.position.set(e.x - .1, dy + .15, dz + .275);
-  const gr = mesh(new THREE.CircleGeometry(.065, 24), new THREE.MeshBasicMaterial({ map: gaugeTex('rpm') }), ck); gr.position.set(e.x + .1, dy + .15, dz + .275);
-  const nm = new THREE.MeshBasicMaterial({ color: 0xff5a1a }), ng = new THREE.BoxGeometry(.004, .06, .003).translate(0, .025, 0);
-  const n1 = new THREE.Mesh(ng, nm); n1.position.copy(gs.position); n1.position.z += .004; ck.add(n1);
-  const n2 = new THREE.Mesh(ng, nm); n2.position.copy(gr.position); n2.position.z += .004; ck.add(n2);
-  // دركسيون
-  const sw = new THREE.Group(); sw.position.set(e.x, e.y - .3, e.z - .46); sw.rotation.x = -.5; sw.scale.setScalar(.9); ck.add(sw);
-  mesh(new THREE.TorusGeometry(.19, .018, 8, 28), MAT.black(), sw);
-  for (const a of [0, 2.1, 4.2]) { const sp = mesh(new THREE.BoxGeometry(.16, .022, .012), MAT.black(), sw); sp.position.set(Math.cos(a) * .09, Math.sin(a) * .09, 0); sp.rotation.z = a }
-  mesh(new THREE.CylinderGeometry(.05, .05, .03, 16).rotateX(Math.PI / 2), MAT.chrome(), sw);
-  const col = mesh(new THREE.CylinderGeometry(.03, .03, .3, 8), MAT.black(), ck); col.position.set(e.x, e.y - .38, e.z - .55); col.rotation.x = 1.1;
+  // عدادات كبيرة وواضحة فوق الدركسيون
+  const wood = new THREE.MeshStandardMaterial({ color: 0x6e4424, roughness: .45 });
+  mesh(rbox(cw - .12, .045, .02, .01), wood, ck).position.set(0, dy + .03, dz + .255);
+  const bin = mesh(rbox(.48, .2, .18, .05), dm, ck); bin.position.set(e.x, dy + .15, dz + .17);
+  const hood = mesh(rbox(.52, .035, .15, .02), dm, ck); hood.position.set(e.x, dy + .265, dz + .2);
+  const ringM = MAT.chrome(), gm = (k) => new THREE.MeshBasicMaterial({ map: gaugeTex(k) });
+  const G = [['spd', -.1, .075], ['rpm', .1, .068], ['fuel', -.21, .036], ['tmp', .21, .036]], ndl = [];
+  const nm = new THREE.MeshBasicMaterial({ color: 0xff5a1a });
+  for (const [k, ox, r] of G) {
+    const y = dy + (r > .05 ? .17 : .13), z = dz + .265;
+    const f = mesh(new THREE.CircleGeometry(r, 32), gm(k), ck); f.position.set(e.x + ox, y, z);
+    const ring = mesh(new THREE.TorusGeometry(r, .006, 6, 32), ringM, ck); ring.position.set(e.x + ox, y, z + .002);
+    const n = new THREE.Mesh(new THREE.BoxGeometry(.006, r * .85, .003).translate(0, r * .38, 0), nm); n.position.set(e.x + ox, y, z + .005); ck.add(n); ndl.push(n);
+  }
+  // لمبات التحذير (زيت/بطارية) بتنوّر لما الماتور طافي
+  const warn = [];
+  for (const [i, col] of [[0, 0xff2a1a], [1, 0xffb000]]) { const l = mesh(new THREE.CircleGeometry(.012, 12), new THREE.MeshBasicMaterial({ color: col }), ck); l.position.set(e.x - .02 + i * .04, dy + .07, dz + .266); warn.push(l) }
+  const n1 = ndl[0], n2 = ndl[1];
+  // دركسيون (أوطى شوية عشان العدادات تبان)
+  const sw = new THREE.Group(); sw.position.set(e.x, e.y - .47, e.z - .42); sw.rotation.x = -.4; sw.scale.setScalar(.92); ck.add(sw);
+  mesh(new THREE.TorusGeometry(.19, .016, 8, 32), MAT.black(), sw);
+  for (const a of [0, Math.PI]) { const sp = mesh(new THREE.BoxGeometry(.17, .02, .012), MAT.black(), sw); sp.position.set(Math.cos(a) * .095, Math.sin(a) * .095, 0); sp.rotation.z = a }
+  mesh(new THREE.CylinderGeometry(.055, .055, .03, 16).rotateX(Math.PI / 2), MAT.chrome(), sw);
+  const col = mesh(new THREE.CylinderGeometry(.03, .03, .32, 8), MAT.black(), ck); col.position.set(e.x, e.y - .58, e.z - .55); col.rotation.x = 1.15;
   // كاسيت وراديو
   mesh(rbox(.2, .06, .03, .01), MAT.steel(), ck).position.set(0, dy + .02, dz + .26);
   // مراية جوّه + مسبحة
-  const mir = new THREE.Group(); mir.position.set(0, u.roofY - .13, e.z - .62); mir.scale.setScalar(.8); ck.add(mir);
+  const mir = new THREE.Group(); mir.position.set(0, u.roofY - .12, e.z - .62); mir.scale.setScalar(.6); ck.add(mir);
   mesh(rbox(.3, .1, .03, .02), MAT.black(), mir);
   const glassMir = new THREE.Mesh(new THREE.PlaneGeometry(.27, .08), new THREE.MeshBasicMaterial({ color: 0x777777 })); glassMir.position.z = .017; mir.add(glassMir);
   const beads = new THREE.Group(); beads.position.set(0, -.05, 0); mir.add(beads);
@@ -392,5 +407,5 @@ export function addCockpit(g, type) {
   if (stk) { const s = mesh(new THREE.PlaneGeometry(.22, .055), new THREE.MeshBasicMaterial({ map: stickerTex(stk, '#f2e6c8', '#8a1c1c') }), ck); s.position.set(cw * .22, dy + .19, dz + .1); s.rotation.x = -.9 }
   mesh(rbox(.2, .07, .11, .01), new THREE.MeshStandardMaterial({ color: 0xf1e2e8 }), ck).position.set(cw * .28, dy + .2, dz - .05);
   ck.visible = false;
-  Object.assign(u, { cockpit: ck, cockpitWheel: sw, needles: [n1, n2], mirrorGlass: glassMir, beads });
+  Object.assign(u, { cockpit: ck, cockpitWheel: sw, needles: ndl, warn, mirrorGlass: glassMir, beads });
 }

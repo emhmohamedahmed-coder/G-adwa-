@@ -74,6 +74,8 @@ body:not(.touch) #bHorn{display:none}
 .meter em{display:block;height:100%;width:0;background:var(--yel)}
 .meter::after{content:"";position:absolute;inset-block:0;left:53%;width:3px;background:var(--red)}
 #bPush{width:150px;height:150px;border-radius:50%;font:54px/1 Lalezar,Cairo,sans-serif;background:var(--yel);touch-action:none}
+@media (orientation:landscape){#pushUI{inset-inline:auto;right:max(18px,env(safe-area-inset-right));bottom:14px;align-items:flex-end}#bPush{width:118px;height:118px;font-size:44px}#pInfo{position:fixed;top:64px;left:50%;transform:translateX(-50%);white-space:nowrap}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
 #bPush:active{transform:translate(3px,3px) scale(.96);box-shadow:1px 1px 0 var(--ink)}
 #bClutch{padding:12px 22px;font:24px/1.2 Lalezar,Cairo,sans-serif;background:#d9f5df;animation:pop .2s}
 #mute{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 122px);inset-inline-end:12px;z-index:7;padding:4px 10px;font-size:12px;font-weight:700}
@@ -151,6 +153,7 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
   <button class="big" id="setDone">تمام</button></div></div>
 <div id="rotate" hidden><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="#25170c" stroke-width="2"/><circle cx="12" cy="18.5" r="1" fill="#25170c"/></svg><p>لفّ الموبايل بالعرض عشان تلعب</p><button class="big alt" id="rotOk" style="width:auto;padding:8px 22px">العب كده</button></div>
 <button id="act" class="sign" hidden></button>
+<div id="flash"></div>
 <div id="pushUI" hidden>
   <div id="pInfo" class="sign"></div>
   <div class="meter"><em id="pMeter"></em></div>

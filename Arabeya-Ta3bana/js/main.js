@@ -29,7 +29,7 @@ function flattenBody(body) { const keep = body.children.filter(c => !c.isMesh), 
 let P=null,state='loading',T=0,selCar=0,shake=0,R=null,POLICE=null;
 // ================= المرور والناس في الشارع =================
 const TR=[];
-const VTYPES=[['micro',.18],['car',.28],['taxi',.1],['tuk',.1],['pickup',.06],['suzuki',.05],['bus',.06],['ramses',.05],['horse',.05],['donkey',.04],['taxiw',.03]];
+const VTYPES=[['micro',.15],['car',.25],['taxi',.08],['tuk',.15],['pickup',.05],['suzuki',.04],['bus',.06],['ramses',.05],['horse',.07],['donkey',.07],['taxiw',.03]];
 function pickType(){let r=Math.random();for(const [t,w] of VTYPES){if((r-=w)<0)return t}return 'car'}
 function makeVeh(type){if(type==='horse'||type==='donkey'){const c=buildCart(type);return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update,cart:1}}
   const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
@@ -38,7 +38,7 @@ function laneFree(x,z,gap){for(const t of TR)if(Math.abs(t.x-x)<1.8&&Math.abs(t.
 function placeVeh(t,first){
   for(let a=0;a<12;a++){let x,z;
     if(t.wrong){x=6.05;z=P.z-rnd(90,200)}
-    else if(t.cart){x=t.dir===1?6.0:-6.0;z=first?P.z-rnd(-20,220):P.z-rnd(150,AHEAD*SEG-30)}
+    else if(t.cart){x=t.dir===1?5.15:-5.15;z=first?P.z-rnd(-20,220):P.z-rnd(150,AHEAD*SEG-30)}
     else if(t.dir===1){x=pick([2.2,5.15]);z=first?P.z-rnd(-30,240):(Math.random()<.25&&P.v>2?P.z+rnd(45,70):P.z-rnd(170,AHEAD*SEG-30))}
     else{x=pick([-2.2,-5.15]);z=first?P.z-rnd(-30,240):P.z-rnd(150,AHEAD*SEG-30)}
     if(laneFree(x,z,14)){t.x=t.lane=x;t.z=z;t.v=t.vmax*rnd(.6,1);t.block=0;return}}
@@ -52,6 +52,7 @@ function makeTraffic(){for(const t of TR){scene.remove(t.g);t.g.traverse(o=>o.ge
 function obstacles(){const o=TR.map(t=>({x:t.x,z:t.z,L:t.L,W:t.W,v:t.v,dir:t.dir,me:t}));
   if(P&&!(R&&R.inBay))o.push({x:P.x,z:P.z,L:P.L,W:P.W,v:P.v,dir:1,player:1});
   for(const p of PEDS)if(Math.abs(p.x)<7.3)o.push({x:p.x,z:p.z,L:.7,W:.7,v:0,ped:1});
+  for(const s of W.solids)if(Math.abs(s.z-P.z)<260)o.push({x:s.x,z:s.z,L:s.L,W:s.W,v:0,dir:1});
   if(POLICE)o.push({x:POLICE.x,z:POLICE.z,L:POLICE.L,W:POLICE.W,v:POLICE.v,dir:1});
   return o}
 function updTraffic(dt){const ob=obstacles();
@@ -78,6 +79,8 @@ const PEDS=[];
 function spawnPed(p,first){const s=Math.random()<.5?1:-1;p.side=s;p.x=s*rnd(8,10);p.z=first?P.z-rnd(-30,150):P.z-rnd(60,160);p.dir=Math.random()<.5?1:-1;p.v=rnd(1,1.4);p.mode='walk';p.hurt=0;
   p.g.userData.fallTo=0;p.g.userData.fall=0;p.g.userData.inner.rotation.x=0;p.g.userData.inner.position.y=0;
   if(!first&&Math.random()<.22){p.mode='wait';p.x=s*7.8;p.wait=rnd(.5,3)}}
+function carNear(x,z){for(const t of TR){const toward=(z-t.z)*(t.dir===1?-1:1);if(Math.abs(t.x-x)<t.W/2+.9&&toward>-t.L/2-1&&toward<t.L/2+2+t.v*1.6)return true}
+  if(P&&state==='drive'&&Math.abs(P.x-x)<P.W/2+.9){const toward=P.z-z;if(toward>-P.L/2-1&&toward<P.L/2+2+P.v*1.6)return true}return false}
 function makePeds(){for(const p of PEDS)scene.remove(p.g);PEDS.length=0;for(let k=0;k<14;k++){const p={g:makePerson()};scene.add(p.g);spawnPed(p,true);PEDS.push(p)}}
 function walkTo(p,tx,tz,dt,sp){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(d<.15)return true;const s=Math.min(d,sp*dt);p.x+=dx/d*s;p.z+=dz/d*s;p.g.rotation.y=Math.atan2(-dx,-dz);return false}
 function updPeds(dt){
@@ -88,7 +91,8 @@ function updPeds(dt){
     let an='walk',ts=1,dx=0,dz=0;
     if(p.mode==='walk'){dz=p.dir*p.v;if(Math.abs(p.x)<7.7)dx=Math.sign(p.side)*1.2}
     else if(p.mode==='wait'){an='idle';p.wait-=dt;if(p.wait<0){p.mode='cross';p.tx=-p.side*rnd(8,9.5)}}
-    else if(p.mode==='cross'){dx=Math.sign(p.tx-p.x)*1.3;if(Math.abs(p.tx-p.x)<.2){p.mode='walk';p.side=Math.sign(p.tx)}
+    else if(p.mode==='cross'){dx=Math.sign(p.tx-p.x)*1.3;const nx=p.x+Math.sign(dx)*1.1;if(carNear(nx,p.z)){dx=0;an='idle'}
+      else if(Math.abs(p.tx-p.x)<.2){p.mode='walk';p.side=Math.sign(p.tx)}
       // بيلاحظ العربية لو قربت جامد (مش دايماً)
       if(P&&state==='drive'&&!p.noticed&&p.x>0&&p.x<7.3&&P.z-p.z>0&&P.z-p.z<9&&P.v>3){p.noticed=1;if(Math.random()<.45){p.mode='flee';p.tx=8.6;shout(pick(['حاسب يا أسطى!!','إنت أعمى يا عم؟!','براحة يا باشا!']),'bad')}}}
     else if(p.mode==='flee'){an='run';dx=Math.sign(p.tx-p.x)*4;if(Math.abs(p.tx-p.x)<.3){p.mode='walk';p.side=Math.sign(p.tx)}}
@@ -323,6 +327,7 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   else P.temp=Math.max(25,P.temp-3*dt);
   for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2;shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
       if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.05)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','exhaust','plugs'])),600)}else{P.bv=1.2;sBump()}}
+  for(const r of W.radars)if(!r.done&&P.lastZ0>r.z&&P.z<=r.z){r.done=1;const kmh=Math.abs(P.v)*3.6;if(kmh>60){const fine=kmh>70?600:300;pay(fine);const f=$('#flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .6s';f.style.opacity=0});oneShot('Car_Parking_Brake',.4,2);shout(`📸 الرادار صوّرك ${fmt(kmh)} كم/س على كوبري الـ٦٠.. مخالفة ${fmt(fine)} جنيه`,'bad')}else shout('عدّيت الرادار بالراحة 👌','good')}
   for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
   P.lastZ0=P.z;
   P.crashCd-=dt;collide(dt);
@@ -351,7 +356,7 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
     else if(R.o&&R.o.mode==='hood'){cp.set(b.x+3.4,2.5,s.z+b.bw/2-.5);lk.set(b.x+1.5,.9,s.z)}
     else{cp.set(5,2.6,s.z+6);lk.set(b.x,.8,s.z)}k=3}
   else if(state==='repair'&&R&&R.o){const p=R.o.mode==='rear'?carPt(-2.5,P.L/2+3):R.o.mode==='wheel'?carPt(3.8,-P.L*.3+2.5):carPt(-2.2,-P.L/2-3.4);cp.set(p[0],2.3,p[1]);lk.set(R.look[0],.8,R.look[1]);k=3}
-  else if(state==='push'||P.push||state==='dialog'&&P.v<.5){cp.set(P.x-5.6,port?5:4.3,P.z+(port?10:8));lk.set(P.x,.8,P.z-2)}
+  else if(state==='push'||P.push||state==='dialog'&&P.v<.5){cp.set(P.x-(port?5.6:4.6),port?5:2.6,P.z+(port?10:5.2));lk.set(P.x-.6,.9,P.z-1.2)}
   else if(S.cam==='in'){inside=true}
   else{const s=Math.sin(P.h),c=Math.cos(P.h);cp.set(P.x+s*back,up,P.z+c*back);lk.set(P.x-s*9,1.1,P.z-c*9)}
   const ck=P.mesh.cockpit;if(ck)ck.visible=inside;if(P.mesh.glassMat)P.mesh.glassMat.opacity=inside?.12:.62;
@@ -362,7 +367,7 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
     cam.lookAt(lkS);
     // الدركسيون والعدادات والمسبحة
     if(P.mesh.cwheel)P.mesh.cwheel.rotation.z=-P.steer*2.2;
-    if(P.mesh.needles){P.mesh.needles[0].rotation.z=-(Math.PI*.75+clamp(P.v*3.6/160,0,1)*Math.PI*1.5)+Math.PI/2;P.mesh.needles[1].rotation.z=-(Math.PI*.75+clamp(P.rpm/6000,0,1)*Math.PI*1.5)+Math.PI/2}
+    if(P.mesh.needles){P.mesh.needles[0].rotation.z=-(Math.PI*.75+clamp(P.v*3.6/160,0,1)*Math.PI*1.5)-Math.PI/2;P.mesh.needles[1].rotation.z=-(Math.PI*.75+clamp(P.rpm/6000,0,1)*Math.PI*1.5)-Math.PI/2;const ga=f=>-(Math.PI*.75+clamp(f,0,1)*Math.PI*1.5)-Math.PI/2;if(P.mesh.needles[2])P.mesh.needles[2].rotation.z=ga(P.fuel/P.car.tank);if(P.mesh.needles[3])P.mesh.needles[3].rotation.z=ga((P.temp-25)/75);if(P.mesh.warn)P.mesh.warn.forEach(w=>w.visible=!P.engine||P.temp>85)}
     if(P.mesh.beads){P.mesh.beads.rotation.z=Math.sin(T*2.3)*.06+P.steer*.25;P.mesh.beads.rotation.x=-clamp(P.thr-.3,-1,1)*.15+P.bounce*1.5}
     return}
   cam.near=.1;
@@ -493,7 +498,7 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-window.__g={showcase,arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={showcase,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 
 /* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
 let inside=false;
@@ -542,7 +547,7 @@ function renderFrame(){const showMir=P&&S.mirror&&['drive','stalled','dialog','p
   if(showMir){placeMirrorCam();mirFrame++;
     if(inside){if(QUALITY>=1||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);renderer.setRenderTarget(null)}}}
   const f=$('#mirrorF');
-  if(showMir&&!inside){const mw=Math.min(W*.3,360),mh=mw*.3,x=(W-mw)/2,y=H-mh-(isTouch?62:64);
+  if(showMir&&!inside){const mw=Math.min(W*.2,220),mh=mw*.3,x=(W-mw)/2,y=H-mh-(isTouch?62:64);
     mcam.aspect=mw/mh;mcam.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);renderer.render(scene,mcam);renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
     if(f.hidden)f.hidden=false;f.style.cssText=`left:${x-4}px;top:${H-y-mh-4}px;width:${mw+8}px;height:${mh+8}px`}
   else if(!f.hidden)f.hidden=true;
@@ -554,8 +559,8 @@ let rotOk=false;$('#rotOk').onclick=()=>{rotOk=true;checkRotate()};addEventListe
 
 /* ---------- الشحاتين على الرصيف ---------- */
 const BEG=[];
-function spawnBeggar(b,first){const s=Math.random()<.5?1:-1;b.s=s;b.x=s*10.05;b.z=first?P.z-rnd(10,200):P.z-rnd(150,230);b.g.position.set(b.x,.2,b.z);b.g.rotation.y=s*Math.PI/2;b.said=0}
-function makeBeggars(){for(const b of BEG){scene.remove(b.g);scene.remove(b.g.userData.cup)}BEG.length=0;for(let k=0;k<3;k++){const g=makeBeggar();scene.add(g);scene.add(g.userData.cup);const b={g};spawnBeggar(b,true);BEG.push(b)}}
+function spawnBeggar(b,first){const s=Math.random()<.5?1:-1;b.s=s;b.x=s*8.9;b.z=first?P.z-rnd(15,180):P.z-rnd(90,200);b.g.position.set(b.x,.2,b.z);b.g.rotation.y=s*Math.PI/2;b.said=0}
+function makeBeggars(){for(const b of BEG){scene.remove(b.g);scene.remove(b.g.userData.cup)}BEG.length=0;for(let k=0;k<5;k++){const g=makeBeggar();scene.add(g);scene.add(g.userData.cup);const b={g};spawnBeggar(b,true);BEG.push(b)}}
 function updBeggars(dt){for(const b of BEG){if(b.z>P.z+40)spawnBeggar(b,false);b.g.visible=b.g.userData.cup.visible=!W.onBridge(b.z);const near=Math.abs(b.z-P.z)<60;if(near)updBeggar(b.g,dt);
   if(!b.said&&Math.abs(b.z-P.z)<6&&P.v<2&&P.x>4&&b.s===1&&state==='drive'){b.said=1;shout('الشحات: "'+pick(['حسنة قليلة تمنع بلاوي كتيرة يا باشا','ربنا يخليلك عربيتك','الله يسهّلك يا أسطى'])+'"')}}}
 

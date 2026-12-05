@@ -126,7 +126,7 @@ function mbox(w, h, d, tile = 3) { const k = [w, h, d, tile].map(v => v.toFixed(
 const G = { box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 12), ico: new THREE.IcosahedronGeometry(1, 1), ico0: new THREE.IcosahedronGeometry(1, 0), tire: new THREE.TorusGeometry(.28, .11, 8, 16) };
 
 // ---------- بناء قطعة شارع ----------
-export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], bridges: [], nextBridge: ri(14, 22) };
+export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], bridges: [], radars: [], nextBridge: ri(14, 22) };
 // طلعة الكوبري: موجب قبل البداية، سالب قبل النهاية
 W.onBridge = z => W.bridges.some(b => z < b.z0 + 2 && z > b.z1 - 2);
 W.bridgeAt = pz => { for (const b of W.bridges) { const a = pz - b.z0, e = pz - b.z1; if (a > -5 && a < 130) return .0009; if (e > 0 && e < 130 && pz < b.z0) return -.0009 } return 0 };
@@ -210,7 +210,20 @@ function buildBridgeSeg(i, B, z0, zc) {
     if (Math.random() < .5) { const tz = zc + rnd(-15, 15); for (let k = 0; k < 4; k++) B.add(G.ico, mats.leaf(), s * rnd(12, 16), rnd(-7, -5.5), tz + rnd(-2, 2), 0, rnd(1.5, 2.5), rnd(1, 1.6), rnd(1.5, 2.5)) }
   }
   B.add(mbox(14.4, 1.2, SEG, 3), mats.slab(), 0, -.65, zc);
+  // يافطة السرعة ٦٠ أول الكوبري، والرادار في نصه
+  if (i === W.nextBridge) speedSign(B, z0 - 6);
+  if (i === W.nextBridge + 1) { const rz = zc; W.radars.push({ z: rz, done: 0 });
+    B.add(G.cyl, mats.pole(), 7.2, 2.6, rz, 0, .16, 5.2, .16); B.add(G.box, mats.pole(), 6.7, 5.1, rz, 0, 1.1, .1, .1);
+    B.add(G.box, std('radarBox', { color: 0xdedcd4, roughness: .5 }), 6.2, 4.85, rz, 0, .45, .4, .7); B.add(G.box, mats.dark(), 6.2, 4.85, rz + .36, 0, .3, .26, .04);
+    B.add(G.box, std('radarStripe', { color: 0xe8b400 }), 6.2, 5.07, rz, 0, .46, .06, .71);
+    const sg = new THREE.Mesh(G.plane, signMat('رادار', '#1d4fa0', '#ffffff')); sg.scale.set(1.6, .55, 1); sg.position.set(7.2, 3.3, rz + .2); B.extra.push(sg) }
 }
+function speedSign(B, z) { B.add(G.cyl, mats.pole(), 7.2, 1.5, z, 0, .08, 3, .08);
+  const s = new THREE.Mesh(new THREE.CircleGeometry(.5, 32), new THREE.MeshBasicMaterial({ map: limitTex() })); s.position.set(7.2, 3.2, z + .06); B.extra.push(s) }
+let _lim; function limitTex() { if (_lim) return _lim; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.strokeStyle = '#d0201a'; x.lineWidth = 14; x.beginPath(); x.arc(64, 64, 55, 0, 7); x.stroke();
+  x.fillStyle = '#111'; x.font = 'bold 54px Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('٦٠', 64, 68);
+  _lim = new THREE.CanvasTexture(c); _lim.colorSpace = THREE.SRGBColorSpace; return _lim }
 function buildOverpass(B, zc) {
   const dz = zc + rnd(-10, 10), y = 7.2;
   B.add(mbox(34, 1.1, 9, 3), mats.slab(), 0, y, dz); for (const s of [-1, 1]) B.add(G.box, mats.slab(), 0, y + .9, dz + s * 4.3, 0, 34, .8, .3);
@@ -259,7 +272,7 @@ function buildSeg(i) {
   if (i >= 0) for (let k = 0; k < ri(0, 2); k++) { const hx = rnd(1.4, 6.2), hz = zc + rnd(-18, 18); B.add(G.cyl, mats.dark(), hx, .006, hz, 0, rnd(.9, 1.3), .012, rnd(.7, 1)); W.holes.push({ x: hx, z: hz, seg: i }) }
   const grp = B.build(QUALITY >= 1);
   // عربيات راكنة في الناحية التانية (وشها في اتجاه السير بتاعها)
-  for (let k = 0; k < (isBridge ? 0 : ri(0, 2)); k++) { const src = buildVehicle(pick(['fiat', 'lada', 'peugeot'])), u = src.userData, c = flatten(src); c.position.set(-6.3, 0, zc + rnd(-16, 16)); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x: -6.3, z: c.position.z, L: u.L, W: u.W, seg: i }) }
+  for (let k = 0; k < (isBridge ? 0 : ri(0, 2)); k++) { const src = buildVehicle(pick(['fiat', 'lada', 'peugeot'])), u = src.userData, c = flatten(src); c.position.set(-6.95, 0, zc + rnd(-16, 16)); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x: -6.95, z: c.position.z, L: u.L, W: u.W, seg: i }) }
   scene.add(grp); return grp;
 }
 function buildStation(B, s, cz, w, i) {
@@ -278,5 +291,5 @@ export function ensureSegments(pz) {
   const m = ci - 2; W.shops = W.shops.filter(s => s.seg >= m || s.seg === W.keepSeg); W.bumps = W.bumps.filter(s => s.seg >= m); W.holes = W.holes.filter(s => s.seg >= m); W.solids = W.solids.filter(s => s.seg >= m);
 }
 function dispose(g) { for (const ch of g.children) { ch.traverse(o => { if ((o.isMesh || o.isLine) && o.geometry && !Object.values(G).includes(o.geometry) && o.geometry !== G.plane) o.geometry.dispose() }) } }
-export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.nextBridge = ri(14, 22) }
+export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.radars = []; W.nextBridge = ri(14, 22) }
 export function findShop(type, pz) { let b = null; for (const s of W.shops) if (s.type === type && s.z < pz - 6 && (!b || s.z > b.z)) b = s; return b }
