@@ -291,6 +291,14 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
   #cars .car{flex:0 0 160px;scroll-snap-align:start;padding:6px 8px}#cars .car small{display:none}#cars .car b{font-size:19px}#cars .st{font-size:11px;line-height:1.25}.lead{display:none}.scr .keys{margin:4px 0}
   .big{font-size:26px;padding:8px}
 }
+
+/* سكرول في القوايم على الموبايل (اللمس كان مقفول) + زرار البداية دايماً باين تحت */
+.scr>.sign,#settings .sign,#achP .sign,#pause .sign,#dlg .sign{overflow-y:auto!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:var(--red) #efe3c6}
+#cars{touch-action:pan-x pan-y!important}
+.scr>.sign::-webkit-scrollbar,#settings .sign::-webkit-scrollbar,#achP .sign::-webkit-scrollbar,#dlg .sign::-webkit-scrollbar{width:10px}
+.scr>.sign::-webkit-scrollbar-thumb,#settings .sign::-webkit-scrollbar-thumb,#achP .sign::-webkit-scrollbar-thumb,#dlg .sign::-webkit-scrollbar-thumb{background:var(--red);border-radius:6px}
+.scr>.sign::-webkit-scrollbar-track,#settings .sign::-webkit-scrollbar-track,#achP .sign::-webkit-scrollbar-track,#dlg .sign::-webkit-scrollbar-track{background:#efe3c6;border-radius:6px}
+#go,#again{position:sticky;bottom:0;z-index:3;box-shadow:0 -10px 14px #f6ead0,0 6px 14px rgba(200,29,51,.35)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","postprocessing":"https://cdn.jsdelivr.net/npm/postprocessing@6.36.4/build/index.js","n8ao":"https://cdn.jsdelivr.net/npm/n8ao@1.9.4/dist/N8AO.js"}}</script>
 <script type="module" src="js/main.js"></script>
