@@ -547,7 +547,7 @@ function renderFrame(){const showMir=P&&S.mirror&&['drive','stalled','dialog','p
   if(showMir){placeMirrorCam();mirFrame++;
     if(inside){if(QUALITY>=1||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);renderer.setRenderTarget(null)}}}
   const f=$('#mirrorF');
-  if(showMir&&!inside){const mw=Math.min(W*.2,220),mh=mw*.3,x=(W-mw)/2,y=H-mh-(isTouch?62:64);
+  if(showMir&&!inside){let mw=Math.min(W*.2,220),x=(W-mw)/2,top=isTouch?62:64;const hb=[...$('#hud').children].filter(e=>e.offsetWidth).map(e=>e.getBoundingClientRect()),hl=hb.length?Math.min(...hb.map(r=>r.left)):W,cb=$('#camB').getBoundingClientRect(),gap=hl-cb.right-14;if(gap>=130){mw=Math.min(mw,gap-8);x=cb.right+7+(gap-mw)/2;top=8}const mh=mw*.3,y=H-mh-top;
     mcam.aspect=mw/mh;mcam.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);renderer.render(scene,mcam);renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
     if(f.hidden)f.hidden=false;f.style.cssText=`left:${x-4}px;top:${H-y-mh-4}px;width:${mw+8}px;height:${mh+8}px`}
   else if(!f.hidden)f.hidden=true;

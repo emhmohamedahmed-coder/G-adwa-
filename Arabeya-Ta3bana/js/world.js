@@ -113,7 +113,7 @@ class Batch {
     for (let k = 0; k < n; k++) { ca[k * 3] = tc.r; ca[k * 3 + 1] = tc.g; ca[k * 3 + 2] = tc.b } g.setAttribute('color', new THREE.BufferAttribute(ca, 3));
     if (!this.map.has(mat)) this.map.set(mat, []); this.map.get(mat).push(g); return g }
   build(shadow = true) { const grp = new THREE.Group();
-    this.map.forEach((list, mat) => { const g = mergeGeometries(list, false); list.forEach(x => x.dispose()); const o = new THREE.Mesh(g, mat); o.castShadow = shadow && mat !== mats.line() && mat !== mats.asphalt() && mat !== mats.pave(); o.receiveShadow = true; grp.add(o) });
+    this.map.forEach((list, mat) => { const g = mergeGeometries(list, false); list.forEach(x => x.dispose()); const o = new THREE.Mesh(g, mat); o.castShadow = shadow && mat !== mats.line() && mat !== mats.asphalt() && mat !== mats.pave() && !mat.transparent; o.receiveShadow = true; grp.add(o) });
     this.extra.forEach(o => grp.add(o)); return grp }
 }
 // صندوق بـ UV بالمتر (عشان الخامة ماتتمطش)
@@ -142,7 +142,18 @@ function windowAt(B, s, X, y, z, ww, wh, kind) {
   else if (kind === 2) { B.add(G.box, mats.wood(), X - s * .1, y + wh * .25, z, 0, .04, wh * .5, ww) }
   B.add(G.box, mats.slab(), X - s * .12, y - wh / 2 - .08, z, 0, .2, .06, ww + .2);
 }
+let _grime, _stain;
+function grimeMat() { if (_grime) return _grime; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(40,30,20,.7)'); gr.addColorStop(.35, 'rgba(40,30,20,.32)'); gr.addColorStop(1, 'rgba(40,30,20,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 128);
+  for (let k = 0; k < 140; k++) { x.fillStyle = `rgba(30,22,14,${Math.random() * .25})`; x.fillRect(Math.random() * 64, 60 + Math.random() * 68, 1 + Math.random() * 3, 2 + Math.random() * 10) }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return _grime = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3 }) }
+function stainMat() { if (_stain) return _stain; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  for (let k = 0; k < 9; k++) { const cx = 64 + (Math.random() - .5) * 50, cy = 64 + (Math.random() - .5) * 70, r = 12 + Math.random() * 30, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(10,8,6,.5)'); gr.addColorStop(1, 'rgba(10,8,6,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128) }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return _stain = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .35, polygonOffset: true, polygonOffsetFactor: -3 }) }
 function buildBuilding(B, s, cz, w, i, type) {
+  B.add(G.plane, grimeMat(), s * 10.47, .95, cz, -s * Math.PI / 2, w, 1.5, 1);
   const X = s * 10.5, d = 10, fl = ri(3, 8), h = fl * 3.1, ci = ri(0, WALLS.length - 1), wm = wallMat(), WT = WALLS[ci], bays = Math.max(2, Math.round(w / 3.2)), bw = w / bays, wk = ri(0, 2);
   const bay = type && type !== 'fuel';
   // الجسم (الدور الأرضي مفتوح لو ورشة)
@@ -269,6 +280,7 @@ function buildSeg(i) {
       const ks = new THREE.Mesh(G.plane, signMat('كشك', '#ffc928', '#25170c')); ks.scale.set(.9, .35, 1); ks.position.set(8.12, 1.85, kz - .2); ks.rotation.y = -Math.PI / 2; B.extra.push(ks) }
   }
   if (i >= 0 && Math.random() < .4) { const bz = zc + rnd(-15, 15); B.add(G.box, mats.median(), 3.85, .06, bz, 0, 6.3, .12, .7); W.bumps.push({ z: bz, seg: i }) }
+  for (let k = 0; k < 3; k++) B.add(G.plane, stainMat(), pick([-5.15, -2.2, 2.2, 5.15]), .014, zc + rnd(-19, 19), 0, rnd(1, 1.8), rnd(2, 4), 1, -Math.PI / 2, rnd(0, 3));
   if (i >= 0) for (let k = 0; k < ri(0, 2); k++) { const hx = rnd(1.4, 6.2), hz = zc + rnd(-18, 18); B.add(G.cyl, mats.dark(), hx, .006, hz, 0, rnd(.9, 1.3), .012, rnd(.7, 1)); W.holes.push({ x: hx, z: hz, seg: i }) }
   const grp = B.build(QUALITY >= 1);
   // عربيات راكنة في الناحية التانية (وشها في اتجاه السير بتاعها)

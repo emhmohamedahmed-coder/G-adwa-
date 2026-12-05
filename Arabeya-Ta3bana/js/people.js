@@ -56,7 +56,7 @@ export function personGetUp(p) { const u = p.userData; u.fallTo = 0; if (u.A.dea
 // ---------- الحيوانات وعربيات الكارو ----------
 export function makeAnimal(kind) { const src = SRC[kind], inner = SkeletonUtils.clone(src.scene);
   inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } });
-  inner.scale.setScalar(kind === 'horse' ? .62 : .5); const g = new THREE.Group(); g.add(inner);
+  inner.scale.setScalar(kind === 'horse' ? .62 : .5); if (kind === 'donkey') inner.rotation.y = Math.PI; const g = new THREE.Group(); g.add(inner);
   const sh = new THREE.Mesh(blobGeo, shadowMat); sh.scale.set(1.4, 1, 2.4); sh.position.y = .02; g.add(sh);
   const mixer = new THREE.AnimationMixer(inner), A = {}; for (const n of ['Walk', 'Idle', 'Gallop', 'Eating']) { const c = src.animations.find(a => a.name === n); if (c) A[n] = mixer.clipAction(c) }
   A.Walk.play(); mixer.update(Math.random()); g.userData = { mixer, A, inner, cur: A.Walk }; return g }

@@ -346,7 +346,12 @@ export function flatten(g) { g.updateMatrixWorld(true); const by = new Map();
     if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); x.clearGroups();
     if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(x) });
   const out = new THREE.Group(); by.forEach((l, m) => { const mg = new THREE.Mesh(mergeGeometries(l), m); mg.castShadow = true; mg.receiveShadow = true; out.add(mg); l.forEach(q => q.dispose()) });
-  return out }
+  const u = g.userData; if (u && u.L) out.add(blobShadow(u.L, u.W)); return out }
+// ضل ناعم تحت العربية (بيلزّقها في الأرض)
+let _blobM; export function blobShadow(L, W) { if (!_blobM) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    const gr = x.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.75)'); gr.addColorStop(.55, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    _blobM = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }) }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.35, L * 1.18).rotateX(-Math.PI / 2), _blobM); m.position.y = .025; m.renderOrder = 1; return m }
 
 // ---------- جوّه العربية: تابلوه ودركسيون وعدادات ومراية (شكل مصري قديم) ----------
 function gaugeTex(kind) { return once('gauge' + kind, () => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');

@@ -2,6 +2,12 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
 // انحناء الطريق والطلعات (الملفات والكباري): بنثني العالم قدام الكاميرا في الشيدر
 export const CURVE = { x: { value: 0 }, y: { value: 0 }, z: { value: 0 } };
@@ -25,17 +31,17 @@ export const cam = new THREE.PerspectiveCamera(58, 1, .1, 600);
 // انعكاسات (عشان الطلا والإزاز والكروم يلمعوا)
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-scene.environmentIntensity = .55;
+scene.environmentIntensity = .7;
 
 // سما حقيقية مع شمس العصر والغبار
 const sky = new Sky(); sky.scale.setScalar(4000); scene.add(sky);
-const su = sky.material.uniforms; su.turbidity.value = 9; su.rayleigh.value = 1.6; su.mieCoefficient.value = .012; su.mieDirectionalG.value = .86;
-const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(55), THREE.MathUtils.degToRad(-105));
+const su = sky.material.uniforms; su.turbidity.value = 10; su.rayleigh.value = 1.9; su.mieCoefficient.value = .015; su.mieDirectionalG.value = .86;
+const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(40), THREE.MathUtils.degToRad(-62));
 su.sunPosition.value.copy(sunDir);
-scene.fog = new THREE.Fog(0xd8c9ae, 60, 330);
+scene.fog = new THREE.Fog(0xd9c7a6, 70, 380);
 
-export const hemi = new THREE.HemisphereLight(0xdfe8f5, 0x8a7a62, .9); scene.add(hemi);
-export const sun = new THREE.DirectionalLight(0xffe4bf, 3.1);
+export const hemi = new THREE.HemisphereLight(0xcfe0f5, 0x7a6248, .75); scene.add(hemi);
+export const sun = new THREE.DirectionalLight(0xffd9a8, 3.6);
 sun.castShadow = true; const SM = QUALITY >= 2 ? 2048 : 1024; sun.shadow.mapSize.set(SM, SM);
 const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220;
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; scene.add(sun); scene.add(sun.target);
@@ -45,7 +51,29 @@ export function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 70 : 56; cam.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-export function draw() { renderer.render(scene, cam) }
+// ---------- معالجة الصورة: تلوين سينمائي + لمعة + تنعيم الحواف ----------
+const Grade = { uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, sharp: { value: QUALITY >= 2 ? .35 : .2 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 res; uniform float sharp; varying vec2 vUv;
+  void main(){ vec2 px = 1.0 / res; vec3 c = texture2D(tDiffuse, vUv).rgb;
+    vec3 b = (texture2D(tDiffuse, vUv + vec2(px.x, 0.)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.)).rgb + texture2D(tDiffuse, vUv + vec2(0., px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0., px.y)).rgb) * .25;
+    c += (c - b) * sharp;                                   // حدة خفيفة
+    float l = dot(c, vec3(.299, .587, .114));
+    c = mix(vec3(l), c, 1.12);                              // تشبع
+    c = (c - .5) * 1.08 + .5;                               // كونتراست
+    c *= mix(vec3(.94, .97, 1.05), vec3(1.05, 1.0, .9), smoothstep(.15, .8, l)); // ضل مزرق ونور دافي
+    vec2 q = vUv - .5; c *= 1.0 - dot(q, q) * .55;          // فينييت
+    gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }` };
+let composer = null, gradeP = null;
+if (QUALITY >= 1) {
+  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam));
+  if (QUALITY >= 2) composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), .22, .5, .92));
+  composer.addPass(new OutputPass()); gradeP = new ShaderPass(Grade); composer.addPass(gradeP);
+  if (QUALITY >= 2) composer.addPass(new SMAAPass(innerWidth, innerHeight));
+}
+function resizeFX() { if (!composer) return; const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); gradeP.uniforms.res.value.set(w * pr, h * pr) }
+addEventListener('resize', resizeFX); resizeFX();
+export function draw() { if (composer) composer.render(); else renderer.render(scene, cam) }
 
 // ---------- خامات حقيقية (Poly Haven CC0) ----------
 const TL = new THREE.TextureLoader(), texCache = {};
