@@ -3,6 +3,12 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+// انحناء الطريق والطلعات (الملفات والكباري): بنثني العالم قدام الكاميرا في الشيدر
+export const CURVE = { x: { value: 0 }, y: { value: 0 }, z: { value: 0 } };
+THREE.ShaderChunk.common = 'uniform float uCurveX; uniform float uCurveY; uniform float uCurveZ;\n' + THREE.ShaderChunk.common;
+THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;',
+  'vec4 cwp = modelMatrix * mvPosition; float cdz = min(0.0, cwp.z - uCurveZ); cwp.x += uCurveX * cdz * cdz; cwp.y += uCurveY * cdz * cdz; mvPosition = viewMatrix * cwp;');
+THREE.Material.prototype.onBeforeCompile = function (sh) { sh.uniforms.uCurveX = CURVE.x; sh.uniforms.uCurveY = CURVE.y; sh.uniforms.uCurveZ = CURVE.z };
 export const isTouch = matchMedia('(pointer:coarse)').matches;
 // الجودة: 2 عالية (كمبيوتر)، 1 متوسطة (موبايل)
 export let QUALITY = (() => { try { const q = localStorage.getItem('ta3bana_q'); if (q) return +q } catch (e) {} return isTouch ? 1 : 2 })();

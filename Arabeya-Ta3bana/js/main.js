@@ -1,10 +1,10 @@
 // ================= اللعبة: السواقة والأعطال والورش والزحمة =================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, cam, draw, sunFollow, isTouch, QUALITY, setQuality, loadTexturesReady, renderer } from './render.js';
+import { scene, cam, draw, sunFollow, isTouch, QUALITY, setQuality, loadTexturesReady, renderer, CURVE } from './render.js';
 import { W, ensureSegments as ensureSeg, resetWorld, findShop as findShopW } from './world.js';
 import { buildVehicle, CAR_COLORS, flatten, addCockpit, MAT } from './cars.js';
-import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT } from './people.js';
+import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT, buildCart, makeBeggar, updBeggar } from './people.js';
 import { AU, audioInit, engineSound, starterSound, hornOn, hornOff, farHorn, sirenOn, sirenOff, oneShot, sCrash, sThud, sBump, sClank, sWeld, sCash, sScreech, sCough, setMute } from './audio.js';
 import { START_MONEY, FUEL_PRICE, SEG, AHEAD, SHARE_URL, HIT_ARREST_KMH, CARS, SHOP, FAULTS, L_HELP, L_HONK, L_CRASH, L_FAHL, L_OK, L_MECH } from './config.js';
 
@@ -29,23 +29,26 @@ function flattenBody(body) { const keep = body.children.filter(c => !c.isMesh), 
 let P=null,state='loading',T=0,selCar=0,shake=0,R=null,POLICE=null;
 // ================= المرور والناس في الشارع =================
 const TR=[];
-const VTYPES=[['micro',.3],['car',.32],['taxi',.12],['tuk',.1],['pickup',.08],['suzuki',.08]];
+const VTYPES=[['micro',.18],['car',.28],['taxi',.1],['tuk',.1],['pickup',.06],['suzuki',.05],['bus',.06],['ramses',.05],['horse',.05],['donkey',.04],['taxiw',.03]];
 function pickType(){let r=Math.random();for(const [t,w] of VTYPES){if((r-=w)<0)return t}return 'car'}
-function makeVeh(type){const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
+function makeVeh(type){if(type==='horse'||type==='donkey'){const c=buildCart(type);return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update,cart:1}}
+  const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
 function laneFree(x,z,gap){for(const t of TR)if(Math.abs(t.x-x)<1.8&&Math.abs(t.z-z)<gap)return false;
   if(P&&Math.abs(P.x-x)<1.9&&Math.abs(P.z-z)<gap+4)return false;return true}
 function placeVeh(t,first){
   for(let a=0;a<12;a++){let x,z;
     if(t.wrong){x=6.05;z=P.z-rnd(90,200)}
+    else if(t.cart){x=t.dir===1?6.0:-6.0;z=first?P.z-rnd(-20,220):P.z-rnd(150,AHEAD*SEG-30)}
     else if(t.dir===1){x=pick([2.2,5.15]);z=first?P.z-rnd(-30,240):(Math.random()<.25&&P.v>2?P.z+rnd(45,70):P.z-rnd(170,AHEAD*SEG-30))}
     else{x=pick([-2.2,-5.15]);z=first?P.z-rnd(-30,240):P.z-rnd(150,AHEAD*SEG-30)}
     if(laneFree(x,z,14)){t.x=t.lane=x;t.z=z;t.v=t.vmax*rnd(.6,1);t.block=0;return}}
   t.z=P.z-9999}
+function showcase(list){for(const t of TR)scene.remove(t.g);TR.length=0;for(const [type,dir,x,dz] of list){const v=makeVeh(type);const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:false,vmax:0,v:0,x,z:P.z+dz,lane:x,block:0,honk:99,anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t)}}
 function makeTraffic(){for(const t of TR){scene.remove(t.g);t.g.traverse(o=>o.geometry&&o.geometry.dispose())}TR.length=0;
   const add=(dir,wrong)=>{const type=wrong?'tuk':pickType(),v=makeVeh(type);
-    const vmax=type==='tuk'?rnd(4,6.5):type==='truck'?rnd(6,9):type==='micro'?rnd(9.5,13):rnd(8,12);
-    const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:!!wrong,vmax,v:0,x:0,z:0,lane:0,block:0,honk:rnd(1,4)};scene.add(t.g);TR.push(t);placeVeh(t,true)};
-  for(let k=0;k<6;k++)add(1);for(let k=0;k<6;k++)add(-1)}
+    const vmax=v.cart?rnd(1.6,2.6):type==='tuk'?rnd(4,6.5):type==='bus'?rnd(7,10):type==='micro'?rnd(9.5,13):rnd(8,12);
+    const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:!!wrong,vmax,v:0,x:0,z:0,lane:0,block:0,honk:rnd(1,4),anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t);placeVeh(t,true)};
+  for(let k=0;k<7;k++)add(1);for(let k=0;k<7;k++)add(-1)}
 function obstacles(){const o=TR.map(t=>({x:t.x,z:t.z,L:t.L,W:t.W,v:t.v,dir:t.dir,me:t}));
   if(P&&!(R&&R.inBay))o.push({x:P.x,z:P.z,L:P.L,W:P.W,v:P.v,dir:1,player:1});
   for(const p of PEDS)if(Math.abs(p.x)<7.3)o.push({x:p.x,z:p.z,L:.7,W:.7,v:0,ped:1});
@@ -60,13 +63,13 @@ function updTraffic(dt){const ob=obstacles();
     t.v+=clamp(want-t.v,-9*dt,2.6*dt);t.v=Math.max(0,t.v);
     if(lead&&gap<8&&t.v<1.2){t.block+=dt;
       if((lead.player||lead.ped)&&state!=='menu'){t.honk-=dt;if(t.honk<0){t.honk=rnd(2.5,5);farHorn(Math.abs(t.z-P.z));if(lead.player&&Math.random()<.45&&Math.abs(t.z-P.z)<25)shout(pick(L_HONK))}}
-      if(t.block>1.4&&!t.wrong){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9)){t.lane=nl;t.block=0}}}
+      if(t.block>1.4&&!t.wrong&&!t.cart){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9)){t.lane=nl;t.block=0}}}
     else t.block=0;
     if(Math.abs(t.x-t.lane)>.01)t.x+=clamp(t.lane-t.x,-2.4*dt,2.4*dt);
     t.z+=fwd*t.v*dt;
     const far=t.dir===1?(t.z>P.z+75||t.z<P.z-AHEAD*SEG):(t.z>P.z+40||t.z<P.z-AHEAD*SEG);
     if(far)placeVeh(t,false);
-    t.g.position.set(t.x,0,t.z);t.g.rotation.y=(t.dir===1?0:Math.PI)+(t.lane-t.x)*.12*(t.dir===1?-1:1)}
+    t.g.position.set(t.x,0,t.z);t.g.rotation.y=(t.dir===1?0:Math.PI)+(t.lane-t.x)*.12*(t.dir===1?-1:1);if(t.anim)t.anim(dt,t.v,Math.abs(t.z-P.z)<70)}
   // كلاكسات عشوائية من الزحمة
   if(state!=='menu'&&Math.random()<dt*.25)farHorn(rnd(20,90))}
 
@@ -80,6 +83,7 @@ function walkTo(p,tx,tz,dt,sp){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(
 function updPeds(dt){
   for(const p of PEDS){
     const near=Math.abs(p.z-P.z)<70;
+    p.g.visible=!((p.mode==='walk'||p.mode==='wait')&&W.onBridge(p.z));
     if(p.mode==='helper'||p.mode==='down'||p.mode==='busy'){updPerson(p.g,dt,near);p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z);continue}
     let an='walk',ts=1,dx=0,dz=0;
     if(p.mode==='walk'){dz=p.dir*p.v;if(Math.abs(p.x)<7.7)dx=Math.sign(p.side)*1.2}
@@ -406,7 +410,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
     else if(state==='push')updPush(dt);
     else if(state==='repair'&&R)updRepair(dt);
     if(POLICE)updPolice(dt);
-    ensureSegments();updTraffic(dt);updPeds(dt);updFx(dt);updRpm(dt);
+    ensureSegments();updTraffic(dt);updPeds(dt);updBeggars(dt);updCurve(dt);updFx(dt);updRpm(dt);
     if(driver.visible)updPerson(driver,dt);if(R&&R.mech)updPerson(R.mech,dt);
     P.bv-=P.bounce*60*dt+P.bv*6*dt;P.bounce=clamp(P.bounce+P.bv*dt,-.12,.25);
     const m=P.mesh;m.g.position.set(P.x,0,P.z);m.g.rotation.y=P.h;
@@ -428,8 +432,8 @@ function renderCars(){$('#cars').innerHTML=CARS.map((c,i)=>`<button class="car${
   const b=getBest();$('#best').textContent=b.km?`أحسن رقم ليك: ${fmt2(b.km)} كم بالـ${b.car}`:''}
 function cleanup(){clearPolice();releaseCrowd();if(R&&R.mech)scene.remove(R.mech);R=null;hornOff();$('#rep').hidden=true;$('#dlg').hidden=true;$('#pushUI').hidden=true;$('#act').hidden=true}
 function menu(){cleanup();state='menu';$('#over').hidden=true;$('#menu').hidden=false;['#hud','#spd','#tgt','#ctl','#pauseB','#camB','#mirrorF'].forEach(s=>$(s).hidden=true);
-  resetWorld();newPlayer(selCar);ensureSegments();makeTraffic();makePeds();renderCars()}
-function play(){audioInit();cleanup();resetWorld();newPlayer(selCar);P.x=5.15;P.lastZ=P.lastZ0=P.z;ensureSegments();makeTraffic();makePeds();
+  resetWorld();newPlayer(selCar);ensureSegments();makeTraffic();makePeds();makeBeggars();renderCars()}
+function play(){audioInit();cleanup();resetWorld();newPlayer(selCar);P.x=5.15;P.lastZ=P.lastZ0=P.z;ensureSegments();makeTraffic();makePeds();makeBeggars();
   $('#menu').hidden=true;$('#over').hidden=true;$('#hud').hidden=$('#spd').hidden=false;$('#pauseB').hidden=$('#camB').hidden=false;state='drive';goLandscape();P.engine=false;starterSound(true);setTimeout(()=>{if(P)P.engine=true},900);
   shout(`يلا بينا.. معاك ${fmt(P.money)} جنيه و${fmt(P.fuel)} لتر بنزين`,'good');setTimeout(()=>state==='drive'&&shout(isTouch?'دوس بنزين وامشي':'دوس السهم لفوق وامشي'),2400)}
 const RANKS=[[1,'لسه بتسخّن'],[3,'سواق غلبان'],[6,'أسطى على قده'],[10,'ملك الزقة'],[16,'أسطى طريق'],[1e9,'أسطورة العربيات التعبانة']];
@@ -489,7 +493,7 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-window.__g={arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={showcase,arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 
 /* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
 let inside=false;
@@ -547,3 +551,19 @@ function renderFrame(){const showMir=P&&S.mirror&&['drive','stalled','dialog','p
 function goLandscape(){if(!isTouch)return;try{const el=document.documentElement;const p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;Promise.resolve(p).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
 function checkRotate(){$('#rotate').hidden=!(isTouch&&innerHeight>innerWidth&&!rotOk)}
 let rotOk=false;$('#rotOk').onclick=()=>{rotOk=true;checkRotate()};addEventListener('resize',checkRotate);checkRotate();
+
+/* ---------- الشحاتين على الرصيف ---------- */
+const BEG=[];
+function spawnBeggar(b,first){const s=Math.random()<.5?1:-1;b.s=s;b.x=s*10.05;b.z=first?P.z-rnd(10,200):P.z-rnd(150,230);b.g.position.set(b.x,.2,b.z);b.g.rotation.y=s*Math.PI/2;b.said=0}
+function makeBeggars(){for(const b of BEG){scene.remove(b.g);scene.remove(b.g.userData.cup)}BEG.length=0;for(let k=0;k<3;k++){const g=makeBeggar();scene.add(g);scene.add(g.userData.cup);const b={g};spawnBeggar(b,true);BEG.push(b)}}
+function updBeggars(dt){for(const b of BEG){if(b.z>P.z+40)spawnBeggar(b,false);b.g.visible=b.g.userData.cup.visible=!W.onBridge(b.z);const near=Math.abs(b.z-P.z)<60;if(near)updBeggar(b.g,dt);
+  if(!b.said&&Math.abs(b.z-P.z)<6&&P.v<2&&P.x>4&&b.s===1&&state==='drive'){b.said=1;shout('الشحات: "'+pick(['حسنة قليلة تمنع بلاوي كتيرة يا باشا','ربنا يخليلك عربيتك','الله يسهّلك يا أسطى'])+'"')}}}
+
+/* ---------- الملفات (الطريق بيلف) والطلعات ---------- */
+let curveT=0,curveNext=200,hillT=0;
+function updCurve(dt){if(!P)return;CURVE.z.value=P.z;
+  if(P.dist>curveNext){curveNext=P.dist+rnd(180,420);curveT=Math.random()<.35?0:rnd(-1,1)*.0011}
+  const br=W.bridgeAt?W.bridgeAt(P.z):0;hillT=br;
+  CURVE.x.value+=(curveT-CURVE.x.value)*Math.min(1,dt*.4);CURVE.y.value+=(hillT-CURVE.y.value)*Math.min(1,dt*.6);
+  // في الملف العربية بتتزق برّه، لازم تلف الدركسيون
+  if(state==='drive'&&P.v>2)P.x-=CURVE.x.value*P.v*P.v*2.2*dt}

@@ -3,11 +3,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ri = (a, b) => Math.floor(a + Math.random() * (b - a + 1)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SRC = {};
 export function loadPeople(onProg) {
-  const L = new GLTFLoader(); let n = 0;
-  return Promise.all(['animated_man', 'animated_woman'].map(f => new Promise((res, rej) => L.load(`assets/people/${f}.json`, g => { SRC[f] = g; onProg && onProg(++n / 2); res() }, undefined, rej))));
+  const L = new GLTFLoader(); let n = 0; const files = [['people', 'animated_man'], ['people', 'animated_woman'], ['animals', 'donkey'], ['animals', 'horse']];
+  return Promise.all(files.map(([d, f]) => new Promise((res, rej) => L.load(`assets/${d}/${f}.json`, g => { SRC[f] = g; onProg && onProg(++n / files.length); res() }, undefined, rej))));
 }
 export const SKIN = ['#c08a5e', '#a8744f', '#d4a27a', '#8d5a3b', '#b98058', '#9c6a48'], HAIR = ['#1d1712', '#2b211a', '#6e6a66', '#3a2c22', '#bdb8b0'],
   SHIRT = ['#e8e6df', '#8fb0cf', '#6d7f8c', '#9b3b32', '#4a5d3f', '#cbb994', '#3d4a63', '#d9cfc0', '#7a4f5c', '#b7a27c'], PANT = ['#2d3340', '#46505e', '#5c4c3d', '#2a2a2a', '#6b6656', '#3b4656'],
@@ -36,7 +36,7 @@ export function makePerson(kind, look = {}) {
   const mixer = new THREE.AnimationMixer(inner), A = {};
   for (const k in AMAP[kind]) { const clip = src.animations.find(a => a.name === AMAP[kind][k]); if (clip) A[k] = mixer.clipAction(clip) }
   const b = n => inner.getObjectByName(n);
-  g.userData = { kind, inner, mixer, A, cur: null, curName: '', pose: '', fall: 0, fallTo: 0, bones: { spine: b('Spine'), la: b('LeftArm'), ra: b('RightArm'), lf: b('LeftForeArm'), rf: b('RightForeArm') } };
+  g.userData = { kind, inner, mixer, A, cur: null, curName: '', pose: '', fall: 0, fallTo: 0, bones: { spine: b('Spine'), la: b('LeftArm'), ra: b('RightArm'), lf: b('LeftForeArm'), rf: b('RightForeArm'), lul: b('LeftUpLeg'), rul: b('RightUpLeg'), ll: b('LeftLeg'), rl: b('RightLeg'), hand: b('RightHand') } };
   setAnim(g, 'idle'); mixer.update(Math.random() * 2); return g;
 }
 export function setAnim(p, name, ts = 1) { const u = p.userData; let a = u.A[name]; if (!a) { a = u.A.idle; name = 'idle' }
@@ -45,7 +45,46 @@ export function setAnim(p, name, ts = 1) { const u = p.userData; let a = u.A[nam
   if (u.cur) u.cur.crossFadeTo(a, .25, false); u.cur = a; u.curName = name }
 export function updPerson(p, dt, near = true) { const u = p.userData; if (!near && Math.random() < .6) return;
   u.mixer.update(near ? dt : dt * 2.5);
+  if (u.pose === 'sit' || u.pose === 'sitcart') { const b = u.bones; b.lul.rotation.x -= 1.45; b.rul.rotation.x -= 1.45; b.ll.rotation.x -= (u.pose === 'sit' ? .5 : 1.3); b.rl.rotation.x -= (u.pose === 'sit' ? .5 : 1.3); u.inner.position.y = u.pose === 'sit' ? -.74 : -.42; if (u.pose === 'sit') b.spine.rotation.x -= .12 }
+  if (u.beg) { const b = u.bones; b.ra.rotation.z -= 1.0; b.rf.rotation.z -= .6 }
+  if (u.reins) { const b = u.bones; b.ra.rotation.z -= .7; b.la.rotation.z += .7; b.rf.rotation.z -= .5; b.lf.rotation.z += .5 }
   if (u.pose === 'push') { const b = u.bones; b.spine.rotation.x += .45; b.ra.rotation.z -= 1.2; b.la.rotation.z += 1.2; b.rf.rotation.z -= .25; b.lf.rotation.z += .25 }
   if (u.fall !== u.fallTo) { u.fall += clamp(u.fallTo - u.fall, -dt * 2.5, dt * 4); u.inner.rotation.x = -u.fall * 1.45; u.inner.position.y = u.fall * .12 } }
 export function personFall(p) { const u = p.userData; if (u.A.death) setAnim(p, 'death'); else { setAnim(p, 'idle'); u.fallTo = 1 } }
 export function personGetUp(p) { const u = p.userData; u.fallTo = 0; if (u.A.death) { u.A.death.stop(); u.cur = null } setAnim(p, 'idle') }
+
+// ---------- الحيوانات وعربيات الكارو ----------
+export function makeAnimal(kind) { const src = SRC[kind], inner = SkeletonUtils.clone(src.scene);
+  inner.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false } });
+  inner.scale.setScalar(kind === 'horse' ? .62 : .5); const g = new THREE.Group(); g.add(inner);
+  const sh = new THREE.Mesh(blobGeo, shadowMat); sh.scale.set(1.4, 1, 2.4); sh.position.y = .02; g.add(sh);
+  const mixer = new THREE.AnimationMixer(inner), A = {}; for (const n of ['Walk', 'Idle', 'Gallop', 'Eating']) { const c = src.animations.find(a => a.name === n); if (c) A[n] = mixer.clipAction(c) }
+  A.Walk.play(); mixer.update(Math.random()); g.userData = { mixer, A, inner, cur: A.Walk }; return g }
+const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: .9 }), wood2 = new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: .9 }), tireM = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .9 }), hubM = new THREE.MeshStandardMaterial({ color: 0x6a6a64, metalness: .6, roughness: .5 });
+const orangeM = new THREE.MeshStandardMaterial({ color: 0xf08a1c, roughness: .6 }), orangeG = new THREE.SphereGeometry(.07, 8, 6), clothM = new THREE.MeshStandardMaterial({ color: 0x5a3a2a, roughness: 1 });
+const bx = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o };
+export function buildCart(kind) {
+  const g = new THREE.Group(), animal = makeAnimal(kind === 'horse' ? 'horse' : 'donkey'), people = [], beast = kind === 'horse' ? 'horse' : 'donkey';
+  // العربية الخشب على كاوتشين عربية
+  bx(g, 1.35, .1, 1.9, wood, 0, .78, .4); for (const s of [-1, 1]) bx(g, .06, .16, 1.9, wood2, s * .66, .9, .4); bx(g, 1.35, .16, .06, wood2, 0, .9, 1.33);
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.TorusGeometry(.32, .12, 8, 18), tireM); t.rotation.y = Math.PI / 2; t.position.set(s * .78, .42, .55); t.castShadow = true; g.add(t);
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .2, 12).rotateZ(Math.PI / 2), hubM); h.position.set(s * .78, .42, .55); g.add(h);
+    const sh = bx(g, .07, .07, 2.0, wood, s * .42, .82, -1.4); sh.rotation.x = -.08 }
+  bx(g, 1.2, .04, .6, clothM, 0, .85, -.25);
+  animal.position.set(0, 0, kind === 'horse' ? -2.6 : -2.2); g.add(animal);
+  const ppl = (look, kindP = 'man') => { const p = makePerson(kindP, look); g.add(p); people.push(p); return p };
+  const drv = ppl({ top: pick(['#e8e6df', '#d9cfc0', '#9b8a6a']), bottom: pick(['#2d3340', '#3a4a6b']) }); drv.userData.pose = 'sitcart'; drv.userData.reins = 1; drv.position.set(0, .82, -.35);
+  if (kind === 'horse' && Math.random() < .6) for (let i = 0; i < ri(2, 4); i++) { const q = ppl({}, Math.random() < .25 ? 'woman' : 'man'); q.userData.pose = 'sitcart'; q.position.set(rnd(-.4, .4), .82, .2 + i * .4); q.rotation.y = pick([Math.PI / 2, -Math.PI / 2]) }
+  let walker = null;
+  if (kind === 'donkey') { for (let i = 0; i < 70; i++) { const o = new THREE.Mesh(orangeG, orangeM); o.position.set(rnd(-.55, .55), .9 + Math.random() * .25 * (1 - Math.abs(i % 10 - 5) / 5), rnd(-.4, 1.25)); g.add(o) }
+    drv.visible = false; walker = ppl({ top: pick(['#b7a27c', '#9aa3a8', '#d9d2c0']), bottom: '#b7a27c' }); walker.position.set(.95, 0, -1.6); setAnim(walker, 'walk', .8) }
+  g.userData = { animal, people, walker, L: kind === 'horse' ? 5 : 4.4, W: 1.6 };
+  g.userData.update = (dt, v, near) => { const a = animal.userData; const want = v > .2 ? a.A.Walk : a.A.Idle; if (a.cur !== want) { want.reset().play(); a.cur.crossFadeTo(want, .3, false); a.cur = want } want.timeScale = v > .2 ? clamp(v / 1.6, .5, 1.6) : 1;
+    if (near) { a.mixer.update(dt); for (const p of people) { if (p === walker) setAnim(p, v > .2 ? 'walk' : 'idle', clamp(v / 1.3, .5, 1.4)); updPerson(p, dt) } } };
+  return g }
+// شحات (واقف أو قاعد جنب الحيطة ومعاه كوباية)
+const cupG = new THREE.CylinderGeometry(.045, .04, .1, 12, 1, true), cupM = new THREE.MeshStandardMaterial({ color: 0xb8b8b4, metalness: .8, roughness: .35, side: THREE.DoubleSide });
+export function makeBeggar() { const p = makePerson('man', { top: pick(['#6b5a44', '#5a4a3a', '#7a6a50']), bottom: pick(['#4a4036', '#5a5040']), skin: pick(['#8d5a3b', '#9c6a48']), hair: pick(['#6e6a66', '#8a8680']) });
+  p.userData.beg = 1; if (Math.random() < .55) p.userData.pose = 'sit'; const cup = new THREE.Mesh(cupG, cupM); cup.castShadow = true; p.userData.cup = cup; return p }
+const _v = new THREE.Vector3();
+export function updBeggar(p, dt) { updPerson(p, dt); const u = p.userData; u.bones.hand.getWorldPosition(_v); u.cup.position.copy(_v); u.cup.position.y -= .02 }

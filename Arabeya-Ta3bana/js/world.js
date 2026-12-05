@@ -126,7 +126,12 @@ function mbox(w, h, d, tile = 3) { const k = [w, h, d, tile].map(v => v.toFixed(
 const G = { box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 12), ico: new THREE.IcosahedronGeometry(1, 1), ico0: new THREE.IcosahedronGeometry(1, 0), tire: new THREE.TorusGeometry(.28, .11, 8, 16) };
 
 // ---------- بناء قطعة شارع ----------
-export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [] };
+export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], bridges: [], nextBridge: ri(14, 22) };
+// طلعة الكوبري: موجب قبل البداية، سالب قبل النهاية
+W.onBridge = z => W.bridges.some(b => z < b.z0 + 2 && z > b.z1 - 2);
+W.bridgeAt = pz => { for (const b of W.bridges) { const a = pz - b.z0, e = pz - b.z1; if (a > -5 && a < 130) return .0009; if (e > 0 && e < 130 && pz < b.z0) return -.0009 } return 0 };
+const jersey = (() => { const s = new THREE.Shape(); s.moveTo(-.3, 0); s.lineTo(-.28, .25); s.lineTo(-.08, .45); s.lineTo(-.08, .82); s.lineTo(.08, .82); s.lineTo(.08, .45); s.lineTo(.28, .25); s.lineTo(.3, 0); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: SEG, bevelEnabled: false }); g.translate(0, 0, -SEG / 2); return g })();
+const AD = ['كوبري ٦ أكتوبر', 'المحور', 'الطريق الدائري', 'رمسيس', 'التحرير', 'مدينة نصر'];
 function chooseShop(d) { let best = null, ov = 0; for (const k in SHOP) { const o = d - (W.lastShop[k] ?? -SHOP[k].gap * rnd(.3, .8)) - SHOP[k].gap; if (o > ov) { ov = o; best = k } } return best }
 
 function windowAt(B, s, X, y, z, ww, wh, kind) {
@@ -194,13 +199,36 @@ function buildBuilding(B, s, cz, w, i, type) {
   if (Math.random() < .5) { B.add(G.cyl, mats.ac(), s * rnd(12, 18), h + .9, cz + rnd(-2, 2), 0, .9, .06, .9, 0, .5) }
   if (Math.random() < .3) B.add(mbox(2.5, .05, 3, 2), mats.iron(), s * rnd(13, 17), h + 1.6, cz + rnd(-2, 2), 0, 1, 1, 1, .1);
 }
+function buildBridgeSeg(i, B, z0, zc) {
+  for (const s of [1, -1]) {
+    B.add(jersey, mats.slab(), s * 7.45, 0, zc);
+    for (const lz of [z0 - 10, z0 - 30]) { B.add(G.cyl, mats.pole(), s * 7.6, 3.6, lz, 0, .14, 6.2, .14); B.add(G.box, mats.pole(), s * 6.9, 6.6, lz, 0, 1.4, .08, .08); B.add(G.box, mats.lamp(), s * 6.25, 6.53, lz, 0, .45, .12, .28) }
+    // المدينة تحت الكوبري
+    for (let k = 0; k < 5; k++) { const h = rnd(3, 7.5), w = rnd(7, 13), x = s * rnd(17, 45), z = zc + rnd(-16, 16); B.add(mbox(w, h, w), wallMat(), x, h / 2 - 9, z, 0, 1, 1, 1, 0, 0, pick(WALLS)); B.add(G.box, mats.tank(), x + rnd(-2, 2), h - 8.6, z + rnd(-2, 2), 0, 1, .8, 1) }
+    B.add(mbox(60, .4, SEG, 4), mats.medTop(), s * 37, -9.2, zc);
+    for (const pz of [z0 - 4, z0 - 24]) B.add(G.box, mats.slab(), s * 4, -4.6, pz, 0, 1.4, 8.8, 1.4);
+    if (Math.random() < .5) { const tz = zc + rnd(-15, 15); for (let k = 0; k < 4; k++) B.add(G.ico, mats.leaf(), s * rnd(12, 16), rnd(-7, -5.5), tz + rnd(-2, 2), 0, rnd(1.5, 2.5), rnd(1, 1.6), rnd(1.5, 2.5)) }
+  }
+  B.add(mbox(14.4, 1.2, SEG, 3), mats.slab(), 0, -.65, zc);
+}
+function buildOverpass(B, zc) {
+  const dz = zc + rnd(-10, 10), y = 7.2;
+  B.add(mbox(34, 1.1, 9, 3), mats.slab(), 0, y, dz); for (const s of [-1, 1]) B.add(G.box, mats.slab(), 0, y + .9, dz + s * 4.3, 0, 34, .8, .3);
+  for (const x of [-7.9, 0, 7.9]) for (const s of [-1, 1]) B.add(G.cyl, mats.slab(), x, y / 2, dz + s * 2.6, 0, .9, y, .9);
+  for (const s of [-1, 1]) { const sg = new THREE.Mesh(G.plane, signMat(pick(AD), '#1f5f3a', '#ffffff')); sg.scale.set(7, 1.0, 1); sg.position.set(rnd(-3, 3), y - .1, dz + s * 4.62); if (s < 0) sg.rotation.y = Math.PI; B.extra.push(sg) }
+}
 function buildSeg(i) {
   const B = new Batch(), z0 = -i * SEG, zc = z0 - SEG / 2;
+  const isBridge = i >= W.nextBridge && i < W.nextBridge + 3;
+  if (i === W.nextBridge) W.bridges.push({ z0, z1: z0 - 3 * SEG });
+  if (i === W.nextBridge + 2) W.nextBridge = i + ri(16, 26);
   // الأسفلت والرصيف والجزيرة
   const road = mbox(14.4, .1, SEG, 4); B.add(road, mats.asphalt(), 0, -.05, zc);
   B.add(mbox(.8, .24, SEG, 1.2), mats.median(), 0, .12, zc); B.add(G.box, mats.medTop(), 0, .245, zc, 0, .7, .01, SEG);
   for (const x of [-3.7, 3.7]) { const l = new THREE.PlaneGeometry(.16, SEG); const uv = l.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * SEG / 6); B.add(l, mats.line(), x, .012, zc, 0, 1, 1, 1, -Math.PI / 2) }
-  for (const s of [1, -1]) {
+  if (isBridge) buildBridgeSeg(i, B, z0, zc);
+  else if (i > 2 && Math.random() < .18) buildOverpass(B, zc);
+  for (const s of (isBridge ? [] : [1, -1])) {
     B.add(mbox(.28, .22, SEG, 1.2), mats.curb(), s * 7.34, .11, zc);
     B.add(mbox(2.9, .2, SEG, 1.6), mats.pave(), s * 8.95, .1, zc);
     // عواميد نور وسلوك كهربا
@@ -231,7 +259,7 @@ function buildSeg(i) {
   if (i >= 0) for (let k = 0; k < ri(0, 2); k++) { const hx = rnd(1.4, 6.2), hz = zc + rnd(-18, 18); B.add(G.cyl, mats.dark(), hx, .006, hz, 0, rnd(.9, 1.3), .012, rnd(.7, 1)); W.holes.push({ x: hx, z: hz, seg: i }) }
   const grp = B.build(QUALITY >= 1);
   // عربيات راكنة في الناحية التانية (وشها في اتجاه السير بتاعها)
-  for (let k = 0; k < ri(0, 2); k++) { const src = buildVehicle(pick(['fiat', 'lada', 'peugeot'])), u = src.userData, c = flatten(src); c.position.set(-6.3, 0, zc + rnd(-16, 16)); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x: -6.3, z: c.position.z, L: u.L, W: u.W, seg: i }) }
+  for (let k = 0; k < (isBridge ? 0 : ri(0, 2)); k++) { const src = buildVehicle(pick(['fiat', 'lada', 'peugeot'])), u = src.userData, c = flatten(src); c.position.set(-6.3, 0, zc + rnd(-16, 16)); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x: -6.3, z: c.position.z, L: u.L, W: u.W, seg: i }) }
   scene.add(grp); return grp;
 }
 function buildStation(B, s, cz, w, i) {
@@ -250,5 +278,5 @@ export function ensureSegments(pz) {
   const m = ci - 2; W.shops = W.shops.filter(s => s.seg >= m || s.seg === W.keepSeg); W.bumps = W.bumps.filter(s => s.seg >= m); W.holes = W.holes.filter(s => s.seg >= m); W.solids = W.solids.filter(s => s.seg >= m);
 }
 function dispose(g) { for (const ch of g.children) { ch.traverse(o => { if ((o.isMesh || o.isLine) && o.geometry && !Object.values(G).includes(o.geometry) && o.geometry !== G.plane) o.geometry.dispose() }) } }
-export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null }
+export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.nextBridge = ri(14, 22) }
 export function findShop(type, pz) { let b = null; for (const s of W.shops) if (s.type === type && s.z < pz - 6 && (!b || s.z > b.z)) b = s; return b }

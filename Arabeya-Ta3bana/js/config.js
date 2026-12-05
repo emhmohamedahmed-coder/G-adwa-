@@ -3,7 +3,7 @@ export const START_MONEY = 5000;      // فلوس البداية
 export const FUEL_PRICE = 20;         // سعر لتر البنزين
 export const SEG = 40;                // طول قطعة الشارع بالمتر
 export const AHEAD = 6;               // عدد القطع اللي بتتبني قدامك
-export const SHARE_URL = 'https://www.g-adwa.com/Arabeya-Ta3bana/';        // حط لينك اللعبة هنا عشان يظهر في النتيجة
+export const SHARE_URL = 'https://www.g-adwa.com/Arabeya-Ta3bana/';          // حط لينك اللعبة هنا عشان يظهر في النتيجة
 export const HIT_ARREST_KMH = 25;     // لو خبطت حد بسرعة أعلى من كده يتقبض عليك
 
 // العربيات: type = شكل العربية، paint = اللون

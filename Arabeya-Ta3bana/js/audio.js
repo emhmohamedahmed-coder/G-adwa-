@@ -1,7 +1,7 @@
 // ================= الأصوات: تسجيلات حقيقية (CC0 - GGBotNet) =================
 const AU = { C: null, muted: false, buf: {}, master: null, eng: null, horn: null, siren: null, noise: null, ready: false };
 export { AU };
-const FILES = ['Car_Engine_Loop', 'Car2_Engine_Loop', 'Car_Engine_Start_Up', 'Car_Horn', 'Car_Door_Open', 'Car_Door_Close', 'Car_Hood_Open', 'Car_Hood_Close', 'Car_Parking_Brake', 'Car_Acceleration'];
+const FILES = ['engine_idle', 'engine_high', 'Car_Engine_Loop', 'Car2_Engine_Loop', 'Car_Engine_Start_Up', 'Car_Horn', 'Car_Door_Open', 'Car_Door_Close', 'Car_Hood_Open', 'Car_Hood_Close', 'Car_Parking_Brake', 'Car_Acceleration'];
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export async function audioInit() {
@@ -18,25 +18,33 @@ export async function audioInit() {
 }
 function loop(name, gain = 0) { const C = AU.C, s = C.createBufferSource(); s.buffer = AU.buf[name]; s.loop = true; const g = C.createGain(); g.gain.value = gain; s.connect(g); s.start(0, Math.random() * (s.buffer ? s.buffer.duration : 0)); return { s, g } }
 // الماتور: طبقتين (رايق + عالي) بيتغيّروا مع الـ RPM + فلتر مع دواسة البنزين
-function buildEngine() { const C = AU.C; if (!AU.buf.Car_Engine_Loop) return;
-  const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.Q.value = .7;
-  const out = C.createGain(); out.gain.value = 0; lp.connect(out); out.connect(AU.master);
-  const low = loop('Car_Engine_Loop'), high = loop(AU.buf.Car2_Engine_Loop ? 'Car2_Engine_Loop' : 'Car_Engine_Loop');
-  low.g.connect(lp); high.g.connect(lp);
-  // خشخشة الشكمان المخروم
-  const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = .6; const ng = C.createGain(); ng.gain.value = 0;
+function buildEngine() { const C = AU.C; const LO = AU.buf.engine_idle ? 'engine_idle' : 'Car_Engine_Loop', HI = AU.buf.engine_high ? 'engine_high' : (AU.buf.Car2_Engine_Loop ? 'Car2_Engine_Loop' : LO); if (!AU.buf[LO]) return;
+  const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = .5;
+  const bass = C.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 180; bass.gain.value = 7;
+  const out = C.createGain(); out.gain.value = 0; lp.connect(bass); bass.connect(out); out.connect(AU.master);
+  const low = loop(LO), high = loop(HI); low.g.connect(lp); high.g.connect(lp);
+  // طبقة الدقّ: موجة بتردد الاشتعال (٤ سلندر = rpm/30) + توافقية — بتدّي جسم الماتور بدل الزنّ
+  const shaper = C.createWaveShaper(), cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.5) } shaper.curve = cv;
+  const o1 = C.createOscillator(); o1.type = 'sawtooth'; const o2 = C.createOscillator(); o2.type = 'triangle';
+  const sg = C.createGain(); sg.gain.value = 0; const slp = C.createBiquadFilter(); slp.type = 'lowpass'; slp.frequency.value = 220; slp.Q.value = 1.2;
+  o1.connect(shaper); o2.connect(shaper); shaper.connect(slp); slp.connect(sg); sg.connect(out); o1.start(); o2.start();
+  // تقطيع خفيف يحاكي نبضات الشكمان
+  const lfo = C.createOscillator(); lfo.type = 'square'; const lg = C.createGain(); lg.gain.value = .25; lfo.connect(lg); lg.connect(sg.gain); lfo.start();
+  const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = .6; const ng = C.createGain(); ng.gain.value = 0;
   n.connect(bp); bp.connect(ng); ng.connect(lp); n.start();
-  AU.eng = { low, high, lp, out, ng }; }
+  AU.eng = { low, high, lp, out, ng, o1, o2, sg, slp, lfo, own: LO === 'engine_idle' }; }
 export function engineSound(on, rpm, thr, rough, exhaust) { const E = AU.eng; if (!E) return; const t = AU.C.currentTime;
-  const r = Math.max(rpm, 300);
-  E.low.s.playbackRate.setTargetAtTime(clamp(r / 850, .5, 2.6), t, .05);
-  E.high.s.playbackRate.setTargetAtTime(clamp(r / 2600, .55, 2.1), t, .05);
-  const x = clamp((r - 1500) / 1800, 0, 1); // الانتقال من الرايق للعالي
-  E.low.g.gain.setTargetAtTime(1 - x * .85, t, .08); E.high.g.gain.setTargetAtTime(x * 1.1, t, .08);
-  E.lp.frequency.setTargetAtTime(900 + thr * 3200 + (exhaust ? 2500 : 0), t, .08);
-  E.ng.gain.setTargetAtTime(exhaust ? .25 + thr * .3 : 0, t, .1);
-  let vol = on && !AU.muted ? .5 + thr * .35 : 0;
-  if (on && rough && Math.random() < .1) vol *= .2; // الماتور بيفوّت
+  const r = Math.max(rpm, 300), k = E.own ? 1 : .8; // التسجيلات الأصلية عالية شوية فننزّلها
+  E.low.s.playbackRate.setTargetAtTime(clamp(k * r / 900, .6, 1.45), t, .06);
+  E.high.s.playbackRate.setTargetAtTime(clamp(k * r / 3200, .7, 1.4), t, .06);
+  const x = clamp((r - 1800) / 2200, 0, 1);
+  E.low.g.gain.setTargetAtTime(1 - x * .7, t, .1); E.high.g.gain.setTargetAtTime(x * .9, t, .1);
+  const f = r / 30; E.o1.frequency.setTargetAtTime(f, t, .05); E.o2.frequency.setTargetAtTime(f * .5, t, .05); E.lfo.frequency.setTargetAtTime(f * .5, t, .05);
+  E.slp.frequency.setTargetAtTime(140 + thr * 260, t, .08); E.sg.gain.setTargetAtTime(.32 + thr * .25, t, .08);
+  E.lp.frequency.setTargetAtTime(700 + thr * 1500 + (exhaust ? 1200 : 0), t, .08);
+  E.ng.gain.setTargetAtTime(exhaust ? .2 + thr * .25 : 0, t, .1);
+  let vol = on && !AU.muted ? .55 + thr * .3 : 0;
+  if (on && rough && Math.random() < .1) vol *= .2;
   E.out.gain.setTargetAtTime(vol, t, .05) }
 export function oneShot(name, vol = 1, rate = 1) { if (!AU.C || AU.muted || !AU.buf[name]) return; const s = AU.C.createBufferSource(); s.buffer = AU.buf[name]; s.playbackRate.value = rate; const g = AU.C.createGain(); g.gain.value = vol; s.connect(g); g.connect(AU.master); s.start() }
 export const starterSound = ok => { if (ok) oneShot('Car_Engine_Start_Up', .9); else { oneShot('Car_Engine_Start_Up', .8, .85); } };

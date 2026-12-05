@@ -98,8 +98,12 @@ function makeWheel(r, w, side, capMat) {
 export const MODELS = {
   fiat128: { L: 3.87, W: 1.59, wb: 2.45, r: .29, ground: .3, belt: .86, roof: 1.37, hoodFront: .76, trunkRear: .8,
     cabin: [-.98, -.6, .5, .86], head: 'round2', grille: 'wide', tail: 'rect', cap: 1 },
-  lada: { L: 4.13, W: 1.62, wb: 2.42, r: .3, ground: .32, belt: .88, roof: 1.42, hoodFront: .8, trunkRear: .84,
-    cabin: [-1.12, -.72, .56, .98], head: 'rect2', grille: 'chrome', tail: 'big', cap: 1 },
+  lada: { L: 4.17, W: 1.61, wb: 2.42, r: .3, ground: .32, belt: .88, roof: 1.42, hoodFront: .8, trunkRear: .84,
+    cabin: [-1.12, -.72, .56, .98], head: 'round2', grille: 'chrome', tail: 'big', cap: 1, strip: 1 },
+  shahin: { L: 4.25, W: 1.65, wb: 2.45, r: .3, ground: .3, belt: .84, roof: 1.39, hoodFront: .74, trunkRear: .8,
+    cabin: [-1.15, -.78, .58, 1.02], head: 'rect2', grille: 'black', tail: 'big', cap: 0, wrapBumper: 1 },
+  lanos: { L: 4.24, W: 1.68, wb: 2.52, r: .31, ground: .3, belt: .86, roof: 1.43, hoodFront: .72, trunkRear: .86,
+    cabin: [-1.05, -.55, .3, 1.15], head: 'trap', grille: 'black', tail: 'big', cap: 0, smooth: 1 },
   peugeot: { L: 4.49, W: 1.69, wb: 2.74, r: .31, ground: .32, belt: .86, roof: 1.4, hoodFront: .74, trunkRear: .78,
     cabin: [-1.25, -.8, .6, 1.05], head: 'trap', grille: 'mesh', tail: 'rect', cap: 1 },
   police: { L: 4.4, W: 1.72, wb: 2.6, r: .31, ground: .32, belt: .9, roof: 1.45, hoodFront: .8, trunkRear: .84,
@@ -132,6 +136,8 @@ export function buildSedan(key, color, opt = {}) {
   pil([cf, belt], [rf, S.roof - .02], .07); pil([cr, belt], [rr, S.roof - .02], .1); const bx = (rr + rf) / 2 + .05; pil([bx, belt], [bx, S.roof - .02], .07);
   // تريم كروم على خط الشباك
   for (const s of [-1, 1]) { const t = mesh(rbox(.012, .02, cf - cr, .006), MAT.chrome(), body); t.position.set(s * (W / 2 - .01), belt + .005, -(cf + cr) / 2) }
+  if (S.strip) for (const s of [-1, 1]) { const t = mesh(rbox(.014, .025, L - .3, .008), MAT.chrome(), body); t.position.set(s * (W / 2 + .02), belt - .2, 0) }
+  if (S.wrapBumper) for (const s of [-1, 1]) { const t = mesh(rbox(.03, .14, L * .9, .02), MAT.black(), body); t.position.set(s * (W / 2 + .025), y0 + .2, 0) }
   // مقاعد ودركسيون جوه
   for (const z of [-.15, .55]) { const st = mesh(rbox(cw - .2, .45, .45, .06), MAT.seat(), body); st.position.set(0, belt - .05, z) }
   const sw = mesh(once('sw', () => new THREE.TorusGeometry(.17, .022, 6, 16)), MAT.black(), body); sw.position.set(-cw / 4, belt + .12, -(cf - .45)); sw.rotation.x = -1.1;
@@ -139,7 +145,7 @@ export function buildSedan(key, color, opt = {}) {
   const un = mesh(new THREE.BoxGeometry(W - .2, .12, L - .4), MAT.under(), body); un.position.y = y0 + .02;
   // اكصدامات
   for (const s of [1, -1]) {
-    const b = mesh(rbox(W + .05, .11, .13, .045), opt.blackBumper ? MAT.black() : MAT.chrome(), body); b.position.set(0, y0 + .12, -s * (hl + .05));
+    const b = mesh(rbox(W + .05, S.wrapBumper || S.smooth ? .2 : .11, .13, .045), opt.blackBumper || S.wrapBumper || S.smooth ? (S.smooth ? paint : MAT.black()) : MAT.chrome(), body); b.position.set(0, y0 + .12, -s * (hl + .05));
     const pl = mesh(once('plg', () => new THREE.PlaneGeometry(.34, .17)), plateMat(opt.plate || pick(PLATES)), body); pl.position.set(0, y0 + (s > 0 ? .02 : .3), -s * (hl + .125)); if (s < 0) pl.rotation.y = Math.PI; else pl.rotation.y = 0;
     if (s > 0) pl.rotation.y = Math.PI;
   }
@@ -246,24 +252,67 @@ export function buildVan(kind, color, opt = {}) {
   Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H, r, hoodY: hood.position.y, hoodZ: -hl, paint, eye: new THREE.Vector3(-W * .22, ey, ez), roofY: kind === 'pickup' ? 1.6 : H, cabW: W - .2, belt: ey - .4 });
   return g;
 }
-// توكتوك
-export function buildTuk(color = 0xb8302a) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const paint = paintMat(color, .5, 3);
-  const prof = [[-1.25, .3], [-1.3, .95], [-.2, 1.0], [.55, .9], [1.15, .75], [1.25, .35], [1.0, .3], [-1.25, .3]];
-  mesh(extrudeSide(prof, 1.3, .06), paint, body);
-  const roof = mesh(rbox(1.42, .07, 2.3, .03), MAT.black(), body); roof.position.set(0, 1.92, .05);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = mesh(once('tp', () => new THREE.CylinderGeometry(.025, .025, .95, 8)), MAT.chrome(), body); p.position.set(x * .66, 1.45, .05 + z * 1.08) }
-  const ws = mesh(rbox(1.1, .55, .03, .03), MAT.glass(), body); ws.position.set(0, 1.4, -.85); ws.rotation.x = .25;
-  const seat = mesh(rbox(1.1, .4, .5, .08), MAT.seat(), body); seat.position.set(0, 1.12, .55);
-  const fr = mesh(rbox(.5, .12, .05, .02), MAT.chrome(), body); fr.position.set(0, .82, -1.25);
-  const h = mesh(once('th', () => new THREE.CylinderGeometry(.08, .08, .05, 16).rotateX(Math.PI / 2)), MAT.head(), body); h.position.set(0, .95, -1.22);
-  for (let i = 0; i < 12; i++) { const f = mesh(once('fr', () => new THREE.BoxGeometry(.04, .12, .01)), once('frm', () => new THREE.MeshStandardMaterial({ color: 0xffc928 })), body); f.position.set(-.6 + i * .11, 1.84, -1.1) }
+// توكتوك باجاج (أسود وتحت، أصفر قدام، شمسية سودا)
+export function buildTuk(color = 0xe8a21a) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const blk = paintMat(0x1e1e20, .45, 3), yel = paintMat(color, .4, 4), canvas = once('tukcan', () => new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: .95, side: THREE.DoubleSide }));
+  // جسم تحت أسود بانحناءة قدام
+  mesh(extrudeSide([[-1.2, .32], [-1.25, .95], [.25, .95], [.75, .9], [1.18, .7], [1.22, .38], [1.0, .3], [-1.2, .32]], 1.32, .07), blk, body);
+  // الوش الأصفر والكابينة
+  const fr = mesh(rbox(1.3, .32, .55, .06), yel, body); fr.position.set(0, 1.1, -.92);
+  const ws = mesh(rbox(1.18, .62, .03, .03), MAT.glass(), body); ws.position.set(0, 1.55, -.95); ws.rotation.x = .08;
+  const bar = mesh(rbox(1.34, .1, .12, .04), yel, body); bar.position.set(0, 1.9, -.95);
+  const roof = mesh(rbox(1.42, .06, 2.25, .03), canvas, body); roof.position.set(0, 1.97, .1);
+  for (const s of [-1, 1]) { const side = mesh(new THREE.PlaneGeometry(1.45, .85), canvas, body); side.position.set(s * .7, 1.52, .55); side.rotation.y = Math.PI / 2;
+    const rail = mesh(new THREE.CylinderGeometry(.018, .018, 1.0, 6), MAT.black(), body); rail.position.set(s * .66, 1.45, -.3) }
+  const back = mesh(new THREE.PlaneGeometry(1.4, .9), canvas, body); back.position.set(0, 1.5, 1.22);
+  // فوانيس مدوّرة ولوجو وغماز
+  for (const s of [-1, 1]) { const h = mesh(once('tbh', () => new THREE.CylinderGeometry(.09, .09, .05, 18).rotateX(Math.PI / 2)), MAT.head(), body); h.position.set(s * .33, .92, -1.21);
+    const ri = mesh(once('tbr', () => new THREE.TorusGeometry(.095, .014, 6, 18)), MAT.chrome(), body); ri.position.set(s * .33, .92, -1.235);
+    const ind = mesh(once('tbi', () => new THREE.BoxGeometry(.12, .05, .03)), MAT.amber(), body); ind.position.set(s * .5, 1.12, -1.2);
+    const ms = mesh(once('tbm', () => new THREE.CylinderGeometry(.008, .008, .35, 5)), MAT.black(), body); ms.position.set(s * .72, 1.85, -1.0); ms.rotation.z = -s * .5;
+    const mh = mesh(once('tbmh', () => new THREE.SphereGeometry(.06, 10, 8)), MAT.black(), body); mh.position.set(s * .85, 2.0, -1.0) }
+  mesh(rbox(.16, .1, .02, .01), MAT.chrome(), body).position.set(0, .9, -1.235);
+  const pl = mesh(once('plg', () => new THREE.PlaneGeometry(.34, .17)), plateMat(pick(PLATES)), body); pl.position.set(0, 1.12, -1.205); pl.rotation.y = Math.PI;
+  const seat = mesh(rbox(1.1, .4, .5, .08), MAT.seat(), body); seat.position.set(0, 1.12, .6);
   const wheels = [];
-  for (const [x, z, n] of [[0, -.95, 'fr'], [-.6, .7, 'rl'], [.6, .7, 'rr']]) { const w = makeWheel(.24, .14, x >= 0 ? 1 : -1, MAT.steel()); w.position.set(x, .24, z); w.name = n; g.add(w); wheels.push(w) }
-  Object.assign(g.userData, { body, wheels, L: 2.7, W: 1.35, H: 2, r: .24, paint });
+  for (const [x, z, n] of [[0, -.98, 'fr'], [-.62, .72, 'rl'], [.62, .72, 'rr']]) { const w = makeWheel(.23, .13, x >= 0 ? 1 : -1, MAT.steel()); w.position.set(x, .23, z); w.name = n; g.add(w); wheels.push(w) }
+  Object.assign(g.userData, { body, wheels, L: 2.6, W: 1.4, H: 2, r: .23, paint: yel });
   return g;
 }
-
+// أتوبيس النقل العام (أصفر وأزرق)
+function busTex() { return once('busT', () => { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#1b2a3a'; x.fillRect(0, 0, 512, 64);
+  x.fillStyle = '#f2f2f2'; x.font = 'bold 36px Lalezar, Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText('قل أعوذ برب الفلق', 256, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }) }
+export function buildBus() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const L = 11, W = 2.5, H = 3.05, r = .48, y0 = .45;
+  const yel = paintMat(0xf2b81c, .45, 5), blu = paintMat(0x3b8fd0, .45, 6);
+  const arches = [{ x: L / 2 - 2.3, cy: r, r: r + .08, y0 }, { x: -L / 2 + 2.9, cy: r, r: r + .08, y0 }];
+  mesh(extrudeSide([[-L / 2, y0], [-L / 2, 1.35], [L / 2, 1.35], [L / 2, y0], 'arches', [-L / 2, y0]], W, .06, arches), blu, body);
+  mesh(extrudeSide([[-L / 2, 1.35], [-L / 2, H - .1], [-L / 2 + .1, H], [L / 2 - .15, H], [L / 2, H - .2], [L / 2, 1.35], [-L / 2, 1.35]], W, .06), yel, body);
+  for (const s of [-1, 1]) { const w = mesh(rbox(.04, .95, L - 2.6, .03), MAT.glass(), body); w.position.set(s * (W / 2 + .01), 2.15, .4);
+    for (let i = 1; i < 6; i++) { const p = mesh(once('bp', () => new THREE.BoxGeometry(.05, .97, .08)), yel, body); p.position.set(s * (W / 2 + .015), 2.15, .4 - (L - 2.6) / 2 + i * (L - 2.6) / 6) } }
+  const ws = mesh(rbox(W - .2, 1.3, .04, .03), MAT.glass(), body); ws.position.set(0, 2.0, -(L / 2 + .065));
+  const sg = mesh(new THREE.PlaneGeometry(W - .4, .28), new THREE.MeshBasicMaterial({ map: busTex() }), body); sg.position.set(0, 2.82, -(L / 2 + .07)); sg.rotation.y = Math.PI;
+  const dr = mesh(rbox(.04, 1.9, 1.0, .02), MAT.glass(), body); dr.position.set(W / 2 + .02, 1.5, -(L / 2 - 1.1));
+  for (const s of [-1, 1]) { const h = mesh(once('bh', () => new THREE.BoxGeometry(.3, .16, .05)), MAT.head(), body); h.position.set(s * .9, .85, -(L / 2 + .07));
+    const t = mesh(once('bt', () => new THREE.BoxGeometry(.18, .35, .05)), MAT.tail(), body); t.position.set(s * 1.05, 1.0, L / 2 + .07);
+    const mi = mesh(rbox(.08, .3, .15, .03), MAT.black(), body); mi.position.set(s * (W / 2 + .2), 2.4, -(L / 2 + .1)) }
+  const bm = mesh(rbox(W + .04, .25, .15, .05), MAT.black(), body); bm.position.set(0, .6, -(L / 2 + .07));
+  const un = mesh(new THREE.BoxGeometry(W - .2, .2, L - .6), MAT.under(), body); un.position.y = y0;
+  const wheels = [];
+  for (const [x, s, n] of [[L / 2 - 2.3, 1, 'fr'], [L / 2 - 2.3, -1, 'fl'], [-L / 2 + 2.9, 1, 'rr'], [-L / 2 + 2.9, -1, 'rl']]) { const w = makeWheel(r, .3, s, MAT.steel()); w.position.set(s * (W / 2 - .2), r, -x); w.name = n; g.add(w); wheels.push(w) }
+  Object.assign(g.userData, { body, wheels, L, W, H, r, paint: yel });
+  return g;
+}
+// ميكروباص رمسيس القديم (أبيض وأزرق ومصدّي)
+export function buildRamses() {
+  const g = buildVan('suzuki', 0xeeeeea, { worn: .9, seed: 4 }), u = g.userData, { body, W, L } = u;
+  const blu = paintMat(0x3f8fb8, .85, 4), rust = once('rustm', () => new THREE.MeshStandardMaterial({ color: 0x7a4020, roughness: 1 }));
+  for (const s of [-1, 1]) { const p = mesh(rbox(.02, .55, L - .4, .01), blu, body); p.position.set(s * (W / 2 + .035), .62, 0) }
+  for (let i = 0; i < 6; i++) { const p = mesh(rbox(.025, rnd(.12, .35), rnd(.2, .6), .02), rust, body); p.position.set((Math.random() < .5 ? -1 : 1) * (W / 2 + .04), rnd(.4, 1.4), rnd(-L / 2 + .3, L / 2 - .3)) }
+  const fr = mesh(rbox(W * .9, .5, .05, .05), rust, body); fr.position.set(0, .75, -(L / 2 + .09));
+  return g;
+}
 // مصنع عام
 export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3a4a6b, 0xc9a86a, 0x5a5f63, 0xece9e0, 0x8a6b4a, 0xb8302a, 0x1f1f22, 0x6f8f5a, 0xd9b44a, 0x4a6f8f, 0x9a9a94, 0xc46a2a, 0x5a3a6b, 0x2a6b6b, 0xe8c8a0, 0x8a1c1c, 0x3f5f3f];
 export function buildVehicle(type, color, opt = {}) {
@@ -272,6 +321,11 @@ export function buildVehicle(type, color, opt = {}) {
     case 'lada': return buildSedan('lada', color ?? pick(CAR_COLORS), opt);
     case 'peugeot': return buildSedan('peugeot', color ?? pick(CAR_COLORS), opt);
     case 'taxi': { const c = buildSedan('fiat128', 0x1a1a1c, { ...opt, worn: .55 }); addTaxiStripe(c); return c }
+    case 'lanos': return buildSedan('lanos', color ?? pick([0x1f5f5a, 0xb8bcc0, 0x2a2a2e, 0x8a1c1c, 0xe8e8e4]), { ...opt, worn: .35 });
+    case 'shahin': return buildSedan('shahin', color ?? pick([0x8a1c22, 0xe8e2d0, 0x2f4a6b, 0x6b6b66]), { ...opt, worn: .55 });
+    case 'taxiw': { const c = buildSedan('shahin', 0xf2f2ee, { ...opt, worn: .45 }); addChecker(c); return c }
+    case 'bus': return buildBus();
+    case 'ramses': return buildRamses();
     case 'police': return buildSedan('police', 0x1f2a44, { ...opt, worn: .2, blackBumper: 1, plate: 'ش ر ط|١٢٢' });
     case 'micro': return buildVan('micro', 0xf0eee8, opt);
     case 'suzuki': return buildVan('suzuki', color ?? 0xf0eee8, opt);
@@ -279,6 +333,8 @@ export function buildVehicle(type, color, opt = {}) {
     case 'tuk': return buildTuk(color ?? pick([0xb8302a, 0x2a5aa8, 0x1f1f1f, 0x2f7a3a]));
   }
 }
+function addChecker(c) { const { body, W, L } = c.userData; const t = once('chk', () => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 16; const x = cv.getContext('2d'); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#111' : '#f2f2ee'; x.fillRect(i * 8, 0, 8, 8); x.fillStyle = i % 2 ? '#f2f2ee' : '#111'; x.fillRect(i * 8, 8, 8, 8) } const tt = new THREE.CanvasTexture(cv); tt.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({ map: tt, roughness: .5 }) });
+  for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.PlaneGeometry(L * .75, .1), t); st.position.set(s * (W / 2 + .03), .62, 0); st.rotation.y = s * Math.PI / 2; body.add(st) } }
 function addTaxiStripe(c) { const { body, W, L } = c.userData; const m = once('taxiw', () => new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .5 }));
   for (const s of [-1, 1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(.012, .2, L * .7), m); st.position.set(s * (W / 2 + .012), .55, 0); body.add(st) }
   const sign = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .2), m); sign.position.set(0, 1.45, .05); body.add(sign) }

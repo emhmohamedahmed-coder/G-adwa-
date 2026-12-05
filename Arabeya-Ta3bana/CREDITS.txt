@@ -4,3 +4,5 @@
 - الأصوات (ماتور، كلاكس، كبوت، أبواب، مارش): PSX Style Cars من GGBotNet — رخصة CC0
 - مكتبة الثري دي: three.js — رخصة MIT
 - العربيات والشارع متبنيين بالكود.
+
+Animals (Donkey, Horse): Quaternius — Ultimate Animated Animal Pack, CC0 (quaternius.com)
