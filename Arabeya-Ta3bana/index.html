@@ -76,6 +76,8 @@ body:not(.touch) #bHorn{display:none}
 #bPush{width:150px;height:150px;border-radius:50%;font:54px/1 Lalezar,Cairo,sans-serif;background:var(--yel);touch-action:none}
 @media (orientation:landscape){#pushUI{inset-inline:auto;right:max(18px,env(safe-area-inset-right));bottom:14px;align-items:flex-end}#bPush{width:118px;height:118px;font-size:44px}#pInfo{position:fixed;top:64px;left:50%;transform:translateX(-50%);white-space:nowrap}}
 #condP{text-align:right;margin:4px 0 10px;font-size:13px}#condP .cr{display:flex;align-items:center;gap:8px;margin:3px 0}#condP .cr span{width:118px}#condP i{flex:1;height:9px;background:#0002;border-radius:5px;overflow:hidden;display:block}#condP em{display:block;height:100%}
+#achP{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:#0008}#achP[hidden]{display:none}#achP .sign{max-width:min(560px,94vw);max-height:90vh;overflow:auto;padding:16px 18px}
+.achL{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:right}.achL div{padding:6px 8px;border-radius:8px;background:#0001;opacity:.55}.achL div.on{opacity:1;background:#ffc92833}.achL b{display:block;font-size:14px}.achL small{font-size:11px}.topL{text-align:right;margin:4px 0 10px;padding-inline-start:20px;font-size:13px}#achP h3{margin:10px 0 4px}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
 #bPush:active{transform:translate(3px,3px) scale(.96);box-shadow:1px 1px 0 var(--ink)}
 #bClutch{padding:12px 22px;font:24px/1.2 Lalezar,Cairo,sans-serif;background:#d9f5df;animation:pop .2s}
@@ -149,9 +151,11 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
   <div class="grp" id="tiltG"><b>اتجاه الإمالة</b><div class="seg" data-k="tiltInv"><button data-v="0">عادي</button><button data-v="1">معكوس</button></div><p class="note">ميّل الموبايل شمال العربية تروح شمال، ويمين تروح يمين. لو لقيتها معكوسة غيّرها هنا.</p></div>
   <div class="grp"><b>الكاميرا</b><div class="seg" data-k="cam"><button data-v="out">من برّه</button><button data-v="in">من جوّه</button></div></div>
   <div class="grp"><b>المراية</b><div class="seg" data-k="mirror"><button data-v="1">شغالة</button><button data-v="0">مقفولة</button></div></div>
+  <div class="grp"><b>الصعوبة</b><div class="seg" data-k="diff"><button data-v="easy">سهل · ٧٠٠٠ ج</button><button data-v="normal">عادي · ٥٠٠٠ ج</button><button data-v="hard">صعب · ٣٥٠٠ ج</button></div></div>
   <div class="grp"><b>الصوت</b><div class="seg" data-k="sound"><button data-v="1">شغال</button><button data-v="0">مقفول</button></div></div>
   <div class="grp"><b>الجودة</b><div class="seg" data-k="q"><button data-v="2">عالية</button><button data-v="1">متوسطة</button><button data-v="0">خفيفة</button></div><p class="note">تغيير الجودة بيعيد تحميل اللعبة.</p></div>
   <button class="big" id="setDone">تمام</button></div></div>
+<div id="achP" hidden><div class="sign"><h2>الإنجازات</h2><div id="achC"></div><button class="big" id="achX">تمام</button></div></div>
 <div id="rotate" hidden><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="#25170c" stroke-width="2"/><circle cx="12" cy="18.5" r="1" fill="#25170c"/></svg><p>لفّ الموبايل بالعرض عشان تلعب</p><button class="big alt" id="rotOk" style="width:auto;padding:8px 22px">العب كده</button></div>
 <button id="act" class="sign" hidden></button>
 <div id="flash"></div>
@@ -227,7 +231,7 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
     <div id="cars"></div>
     <button id="go" class="big">دوّر العربية</button>
     <p id="best"></p>
-    <p class="keys"><button id="qBtn" class="qb">الإعدادات</button></p>
+    <p class="keys"><button id="qBtn" class="qb">الإعدادات</button> <button id="achBtn" class="qb">🏆 الإنجازات</button></p>
     <p class="keys">على الكمبيوتر: الأسهم للسواقة · المسافة للزق · H كلاكس · V الكاميرا · Esc إيقاف</p>
   </div>
 </div>
