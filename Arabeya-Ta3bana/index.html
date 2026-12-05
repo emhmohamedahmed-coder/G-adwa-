@@ -75,6 +75,7 @@ body:not(.touch) #bHorn{display:none}
 .meter::after{content:"";position:absolute;inset-block:0;left:53%;width:3px;background:var(--red)}
 #bPush{width:150px;height:150px;border-radius:50%;font:54px/1 Lalezar,Cairo,sans-serif;background:var(--yel);touch-action:none}
 @media (orientation:landscape){#pushUI{inset-inline:auto;right:max(18px,env(safe-area-inset-right));bottom:14px;align-items:flex-end}#bPush{width:118px;height:118px;font-size:44px}#pInfo{position:fixed;top:64px;left:50%;transform:translateX(-50%);white-space:nowrap}}
+#condP{text-align:right;margin:4px 0 10px;font-size:13px}#condP .cr{display:flex;align-items:center;gap:8px;margin:3px 0}#condP .cr span{width:118px}#condP i{flex:1;height:9px;background:#0002;border-radius:5px;overflow:hidden;display:block}#condP em{display:block;height:100%}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
 #bPush:active{transform:translate(3px,3px) scale(.96);box-shadow:1px 1px 0 var(--ink)}
 #bClutch{padding:12px 22px;font:24px/1.2 Lalezar,Cairo,sans-serif;background:#d9f5df;animation:pop .2s}
@@ -141,7 +142,7 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
 <button id="pauseB" class="topb sign" hidden aria-label="إيقاف"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#25170c"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#25170c"/></svg></button>
 <button id="camB" class="topb sign" hidden aria-label="الكاميرا"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="15" height="11" rx="2" fill="#25170c"/><path d="M17 11l5-3v9l-5-3z" fill="#25170c"/></svg></button>
 <div id="mirrorF" hidden></div>
-<div id="pause" hidden><div class="sign"><h2>استراحة</h2>
+<div id="pause" hidden><div class="sign"><h2>استراحة</h2><div id="condP"></div>
   <button class="big" id="resumeB">كمّل</button><button class="big alt" id="setB">الإعدادات</button><button class="big alt" id="quitB">اقفل اللعبة</button></div></div>
 <div id="settings" hidden><div class="sign"><h2>الإعدادات</h2>
   <div class="grp"><b>طريقة السواقة</b><div class="seg" data-k="ctl"><button data-v="wheel">دركسيون</button><button data-v="buttons">زرارين</button><button data-v="tilt">إمالة الموبايل</button></div></div>

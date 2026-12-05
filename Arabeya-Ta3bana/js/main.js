@@ -111,6 +111,25 @@ function hornScare(){for(const p of PEDS)if((p.mode==='cross'||p.mode==='wait'||
 
 let driver=null;
 const K={gas:0,brake:0,left:0,right:0};
+// ===== حالة أجزاء العربية (بتتآكل مع السواقة، وبتأثر على الأداء وبتجيب الأعطال) =====
+const COMP={engine:'الماتور',cool:'التبريد',batt:'البطارية والدينامو',brake:'الفرامل',tire:'الكاوتش',susp:'المساعدين'};
+const FAULT_COMP={battery:'batt',alt:'batt',starter:'batt',tire:'tire',oil:'engine',carb:'engine',plugs:'engine',clutch:'engine',overheat:'cool',belt:'cool',leak:'cool',brakes:'brake',shocks:'susp',exhaust:'engine'};
+const SHOP_COMP={mech:['engine','cool','brake','susp'],elec:['batt'],tire:['tire']};
+const MAINT_COST={engine:9,cool:5,batt:7,brake:5,tire:6,susp:7};
+function wear(k,d){if(P&&P.wear)P.wear[k]=clamp(P.wear[k]-d,0,100)}
+function hp(k){return P&&P.wear?P.wear[k]/100:1}
+const DRIPS=[];
+function drip(col){let d=DRIPS.find(d=>!d.m.visible);if(!d){if(DRIPS.length>40)d=DRIPS.shift();else{d={m:new THREE.Mesh(new THREE.CircleGeometry(.22,14).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({transparent:true,opacity:.75,depthWrite:false,roughness:.15,polygonOffset:true,polygonOffsetFactor:-4}))};scene.add(d.m)}DRIPS.push(d)}
+  const p=carPt(rnd(-.2,.2),-P.L*.25);d.m.position.set(p[0],.016,p[1]);d.m.scale.setScalar(rnd(.4,1));d.m.material.color.setHex(col);d.m.visible=true}
+function updWear(dt,dv){if(!P.wear||state!=='drive')return;const c=P.car,dm=Math.abs(dv);
+  wear('engine',dm*.0022+(P.rpm>c.redline*.85?.25*dt:0));wear('cool',dm*.0018+(P.temp>88?.6*dt:0));wear('batt',dm*.001);wear('tire',dm*.0018);wear('susp',dm*.0008);
+  if(K.brake&&P.v>2)wear('brake',P.v*.012*dt);
+  if(P.wear.cool<30&&P.engine&&Math.random()<dt*(P.v>1?1.5:.6))drip(0x3fae5a);
+  if(P.wear.engine<35&&P.engine&&Math.random()<dt*(P.v>1?1.2:.5))drip(0x15110c);
+  if(P.wear.brake<40&&K.brake&&P.v>3&&Math.random()<dt*2)tone2(2600,.25,.05);
+  if(P.wear.tire<30&&P.v>3)P.h+=.004*dt*(1-P.wear.tire/30)}
+function tone2(f,d,v){try{oneShot('Car_Parking_Brake',v*6,f/1400)}catch(e){}}
+function faultWeight(id,w){const k=FAULT_COMP[id];if(!k||!P.wear)return w;return w*(1+(100-P.wear[k])/28)}
 const GEARS=[0,4.2,8.5,13.5,99];
 
 function newPlayer(ci){
@@ -120,10 +139,10 @@ function newPlayer(ci){
   P={car:c,ci,mesh,x:6.25,z:-4,h:0,v:0,fuel:rnd(5,8),temp:25,money:START_MONEY,dist:0,engine:true,fault:null,spare:true,recur:null,target:null,
      nextFault:0,crashCd:0,bounce:0,bv:0,lastZ:-4,lastZ0:-4,towed:0,rpm:0,thr:0,gear:1,
      stats:{faults:0,pushes:0,tows:0,spent:0,crashes:0,hits:0,repairs:0},push:null};
-  P.L=mesh.L;P.W=mesh.W;P.nextFault=nextGap();scene.add(mesh.g);
+  P.L=mesh.L;P.W=mesh.W;{const b=38+c.rel*55;P.wear={};for(const k in COMP)P.wear[k]=clamp(b+rnd(-14,12),20,95)}P.nextFault=nextGap();scene.add(mesh.g);
   if(!driver){driver=makePerson('man',{top:'#e8e6df',bottom:'#2d3340',skin:'#b98058',hair:'#1d1712',scale:1});scene.add(driver)}
   driver.visible=false}
-function nextGap(){return (P?P.dist:0)+260+(-Math.log(1-Math.random()))*1500*CARS[P?P.ci:selCar].rel}
+function nextGap(){const h=P&&P.wear?Object.values(P.wear).reduce((a,b)=>a+b,0)/600:.7;return (P?P.dist:0)+260+(-Math.log(1-Math.random()))*1500*CARS[P?P.ci:selCar].rel*(.55+h*.7)}
 const carPt=(lx,lz)=>{const c=Math.cos(P.h),s=Math.sin(P.h);return [P.x+lx*c+lz*s,P.z-lx*s+lz*c]};
 const yawTo=(px,pz,tx,tz)=>Math.atan2(-(tx-px),-(tz-pz));
 
@@ -170,7 +189,7 @@ function doFix(x){const c=costOf(x);pay(c);const id=P.fault.id;
     return playRepair({worker:driver,mode:FAULTS[id].anim||'hood',steps:SELF_STEPS[id]||['بتحاول تصلّح'],fx:x.cool?'steam':null,self:1},()=>{driver.visible=false;roll(x)})}
   roll(x)}
 function roll(x){if(Math.random()<x.ok)repaired(x);else{P.fault.tried.add(x.t);starterSound(false);setTimeout(sCough,700);shout('ماانفعتش! جرّب حاجة تانية','bad');setTimeout(fixMenu,900)}}
-function repaired(x){const id=P.fault.id;P.fault=null;P.target=null;P.stats.repairs++;
+function repaired(x){const id=P.fault.id;P.fault=null;P.target=null;P.stats.repairs++;{const k=FAULT_COMP[id];if(k&&P.wear)P.wear[k]=x.temp?Math.min(100,P.wear[k]+15):Math.max(P.wear[k],x.parts?92:80)}
   if(x.cool||id==='overheat')P.temp=45;
   if(x.temp)P.recur={id,at:P.dist+rnd(250,650),msg:'العطل القديم رجع تاني!'};
   else if(x.parts&&Math.random()<.12)P.recur={id,at:P.dist+rnd(300,800),msg:'القطعة اللي اتركبت طلعت مضروبة!'};
@@ -208,6 +227,10 @@ function shopMenu(shop){const f=P.fault,def=f.def;
     playRepair({worker:R.mech,mode:def.anim||'hood',steps:def.steps||['بيصلّح'],fx:def.fx,inBay:1},()=>{
       if(Math.random()<o.x.ok){repaired(o.x);exitBay()}
       else{f.tried.add(o.x.t);starterSound(false);shout('الأسطى: "لأ دي مش هي.. محتاجة حاجة تانية"','bad');setTimeout(()=>shopMenu(shop),900)}})}})),quitBtn])}
+// صيانة وقائية: بتدفع دلوقتي عشان ماتقفش في نص الطريق بعدين
+function maintMenu(s){P.v=0;const prev=state;const ks=SHOP_COMP[s.type];
+  const btns=ks.map(k=>{const need=100-P.wear[k],c=Math.round(need*MAINT_COST[k]*P.car.parts/10)*10;return {t:`${COMP[k]} — حالتها ${fmt(P.wear[k])}٪`,sub:need<8?'زي الفل':'هترجع ٩٥٪',cost:c,dis:need<8||c>P.money,f:()=>{pay(c);P.wear[k]=95;sCash();shout(`الأسطى: "${COMP[k]} بقت فابريكا يا باشا"`,'good');state='drive'}}});
+  dialog(s.name,'الأسطى بص على العربية وقال: "تحب نكشف على إيه؟"',[...btns,{t:'لأ شكراً، ماشي',f:()=>{state='drive'}}])}
 function exitBay(){const s=R.shop;R.phase='exit';R.t=0;R.p0=[P.x,P.z];R.p1=[5.3,s.z];R.p2=[5.3,s.z+3.5];R.dur=3.6;$('#rep').hidden=true;
   setAnim(R.mech,'idle');R.mech.rotation.y=yawTo(R.mech.position.x,R.mech.position.z,P.x,P.z)}
 // مشهد التصليح: الأسطى يروح للمكان، يفتح الكبوت أو يرفع العربية، يشتغل خطوة خطوة
@@ -310,26 +333,26 @@ function clearPolice(){if(!POLICE)return;scene.remove(POLICE.g);if(POLICE.off)sc
 
 /* ---------- السواقة ---------- */
 function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
-  let top=c.top;if(f&&f.drive==='slow')top=Math.min(top,5.2);
+  let top=c.top*(.78+.22*hp('engine'));if(f&&f.drive==='slow')top=Math.min(top,5.2);const z0w=P.z;
   const gas=ctl&&P.engine&&K.gas&&P.fuel>0;
-  if(gas)P.v+=c.acc*dt*Math.max(.08,1-P.v/top);else P.v-=(P.engine?.55+P.v*.045:1.6+P.v*.07)*dt;
+  if(gas)P.v+=c.acc*(.72+.28*hp('engine'))*dt*Math.max(.08,1-P.v/top);else P.v-=(P.engine?.55+P.v*.045:1.6+P.v*.07)*dt;
   if(P.v>top)P.v-=4*dt;
-  if(ctl&&K.brake){P.v-=(f&&f.weakBrake?2.6:11)*dt;if(P.v>9&&!P.screech){P.screech=1;sScreech()}}else P.screech=0;
+  if(ctl&&K.brake){P.v-=(f&&f.weakBrake?2.6:11*(.45+.55*hp('brake')))*dt;if(P.v>9&&!P.screech){P.screech=1;sScreech()}}else P.screech=0;
   if(state==='dialog')P.v-=6*dt;
   P.v=Math.max(0,P.v);P.thr+=((gas?1:0)-P.thr)*Math.min(1,dt*6);
   const st=ctl||state==='stalled'?clamp(steerAnalog()+(K.right?1:0)-(K.left?1:0),-1,1):0;P.steer=st;
   const ht=-st*.32*Math.min(1,P.v/3)+(f&&f.id==='tire'?-.03:0);P.h+=(ht-P.h)*Math.min(1,dt*5);
-  P.x-=Math.sin(P.h)*P.v*dt;P.z-=Math.cos(P.h)*P.v*dt;
+  P.x-=Math.sin(P.h)*P.v*dt;P.z-=Math.cos(P.h)*P.v*dt;updWear(dt,P.z-z0w);
   if(P.x>6.5){P.x=6.5;if(P.v>3){P.v*=.97;if(Math.random()<.02)shout('حاسب الرصيف!')}}
   if(P.x<1.05){P.x=1.05;if(P.v>3)P.v*=.97}
   const ds=Math.max(0,P.lastZ-P.z);P.lastZ=P.z;P.dist=Math.max(P.dist,-P.z);
   if(P.engine){P.fuel=Math.max(0,P.fuel-c.cons*ds/1000);
-    const r=P.v/c.top;let dT=(r>.68?(r-.6)*13*c.heat:-5)*dt;if(f&&f.heat)dT+=7*dt;P.temp=clamp(P.temp+dT,25,100)}
+    const r=P.v/c.top;const cw=hp('cool');let dT=(r>.68?(r-.6)*13*c.heat*(1+Math.max(0,.6-cw)*2.2):(cw<.25&&P.engine?1.2:-5))*dt;if(f&&f.heat)dT+=7*dt;P.temp=clamp(P.temp+dT,25,100)}
   else P.temp=Math.max(25,P.temp-3*dt);
-  for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2;P.pitchV=(P.pitchV||0)+1.6;shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
+  for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){P.bv=3.2*(1.6-hp('susp')*.6);P.pitchV=(P.pitchV||0)+1.6;wear('susp',P.v*.7);shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
       if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.05)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','exhaust','plugs'])),600)}else{P.bv=1.2;sBump()}}
   for(const r of W.radars)if(!r.done&&P.lastZ0>r.z&&P.z<=r.z){r.done=1;const kmh=Math.abs(P.v)*3.6;if(kmh>60){const fine=kmh>70?600:300;pay(fine);const f=$('#flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .6s';f.style.opacity=0});oneShot('Car_Parking_Brake',.4,2);shout(`📸 الرادار صوّرك ${fmt(kmh)} كم/س على كوبري الـ٦٠.. مخالفة ${fmt(fine)} جنيه`,'bad')}else shout('عدّيت الرادار بالراحة 👌','good')}
-  for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;P.rollV=(P.rollV||0)+(h.x>P.x?-1:1)*(P.v>6?1.4:.5);if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
+  for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;wear('tire',P.v*.5);wear('susp',P.v*.35);P.rollV=(P.rollV||0)+(h.x>P.x?-1:1)*(P.v>6?1.4:.5);if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
   P.lastZ0=P.z;
   P.crashCd-=dt;collide(dt);
   // خبط المشاة
@@ -339,7 +362,7 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
     if(P.engine&&P.fuel<=0)triggerFault('fuel');
     else if(P.temp>=100)triggerFault('overheat');
     else if(P.recur&&P.dist>=P.recur.at)triggerFault(P.recur.id,P.recur.msg);
-    else if(P.dist>=P.nextFault){let r=Math.random()*Object.values(FAULTS).reduce((a,b)=>a+b.w,0),id='tire';for(const k in FAULTS){if((r-=FAULTS[k].w)<0){id=k;break}}P.nextFault=nextGap();triggerFault(id)}}
+    else if(P.dist>=P.nextFault){let r=Math.random()*Object.keys(FAULTS).reduce((a,k)=>a+faultWeight(k,FAULTS[k].w),0),id='tire';for(const k in FAULTS){if((r-=faultWeight(k,FAULTS[k].w))<0){id=k;break}}P.nextFault=nextGap();triggerFault(id)}}
   if(state==='stalled'&&P.v<.15){state='dialog';P.v=0;afterStop()}
   if(state==='drive'&&P.target&&P.z<P.target.z-14){const n=findShop(P.target.type);P.target=n||null}}
 function updRpm(dt){const c=P.car;let tgt=0;
@@ -370,7 +393,7 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
     cam.lookAt(lkS);
     // الدركسيون والعدادات والمسبحة
     if(P.mesh.cwheel)P.mesh.cwheel.rotation.z=-P.steer*2.2;
-    if(P.mesh.needles){P.mesh.needles[0].rotation.z=-(Math.PI*.75+clamp(P.v*3.6/160,0,1)*Math.PI*1.5)-Math.PI/2;P.mesh.needles[1].rotation.z=-(Math.PI*.75+clamp(P.rpm/6000,0,1)*Math.PI*1.5)-Math.PI/2;const ga=f=>-(Math.PI*.75+clamp(f,0,1)*Math.PI*1.5)-Math.PI/2;if(P.mesh.needles[2])P.mesh.needles[2].rotation.z=ga(P.fuel/P.car.tank);if(P.mesh.needles[3])P.mesh.needles[3].rotation.z=ga((P.temp-25)/75);if(P.mesh.warn)P.mesh.warn.forEach(w=>w.visible=!P.engine||P.temp>85)}
+    if(P.mesh.needles){P.mesh.needles[0].rotation.z=-(Math.PI*.75+clamp(P.v*3.6/160,0,1)*Math.PI*1.5)-Math.PI/2;P.mesh.needles[1].rotation.z=-(Math.PI*.75+clamp(P.rpm/6000,0,1)*Math.PI*1.5)-Math.PI/2;const ga=f=>-(Math.PI*.75+clamp(f,0,1)*Math.PI*1.5)-Math.PI/2;if(P.mesh.needles[2])P.mesh.needles[2].rotation.z=ga(P.fuel/P.car.tank);if(P.mesh.needles[3])P.mesh.needles[3].rotation.z=ga((P.temp-25)/75);if(P.mesh.warn){P.mesh.warn[0].visible=!P.engine||P.temp>85||hp('engine')<.3||hp('cool')<.3;P.mesh.warn[1].visible=!P.engine||hp('batt')<.3||hp('brake')<.3}}
     if(P.mesh.beads){P.mesh.beads.rotation.z=Math.sin(T*2.3)*.06+P.steer*.25;P.mesh.beads.rotation.x=-clamp(P.thr-.3,-1,1)*.15+P.bounce*1.5}
     return}
   cam.near=.1;
@@ -402,7 +425,7 @@ function updFx(dt){smokeT-=dt;const f=P.fault&&P.fault.def;
     const front=carPt(rnd(-.3,.3),-P.L/2+.5),back=carPt(P.W*.3,P.L/2+.2);
     if(P.temp>86||(f&&(f.heat||P.fault.id==='overheat')))puff(front[0],(P.mesh.hoodY||.9)+.2,front[1],0xf2f2f2,.35,1.6);
     else if(f&&f.stop&&!P.engine&&Math.random()<.35)puff(front[0],(P.mesh.hoodY||.9)+.1,front[1],0x555555,.3,.9);
-    if(P.engine&&(P.thr>.3&&state==='drive'||f&&P.fault.id==='exhaust')&&Math.random()<.6)puff(back[0],.3,back[1],f&&P.fault.id==='exhaust'?0x2a2a2a:0x6a6a66,.22,.5)}
+    if(P.engine&&(P.thr>.3&&state==='drive'||f&&P.fault.id==='exhaust')&&Math.random()<.6)puff(back[0],.3,back[1],f&&P.fault.id==='exhaust'?0x2a2a2a:hp('engine')<.35?0x5a6a8a:0x6a6a66,hp('engine')<.35?.32:.22,.5)}
   for(const s of SMOKE)if(s.life>0){s.life-=dt*.9;s.m.position.y+=s.vy*dt;s.m.position.z+=.3*dt;const k=s.sz*(1.6-s.life);s.m.scale.set(k,k,k);s.m.material.opacity=Math.max(0,s.life*.55);if(s.life<=0)s.m.visible=false}
   for(const s of SPARKS)if(s.life>0){s.life-=dt;s.v.y-=9*dt;s.m.position.addScaledVector(s.v,dt);if(s.life<=0)s.m.visible=false}}
 
@@ -417,6 +440,7 @@ function hud(){
   let a=null;
   if(state==='drive'){
     if(P.target&&Math.abs(P.z-P.target.z)<11&&P.x>4.2&&P.v<3.5)a={t:'ادخل '+SHOP[P.target.type].n,f:()=>arrive(P.target)};
+    else if(!P.fault&&P.x>4.2&&P.v<3.5&&W.shops.some(s=>SHOP_COMP[s.type]&&Math.abs(P.z-s.z)<11)){const s=W.shops.find(s=>SHOP_COMP[s.type]&&Math.abs(P.z-s.z)<11);a={t:'🔧 اكشف عند '+s.name,f:()=>maintMenu(s)}}
     else if(!P.fault){const st=W.shops.find(s=>s.type==='fuel'&&Math.abs(P.z-s.z)<11);if(st&&P.x>4.2&&P.v<3.5&&P.fuel<P.car.tank-1)a={t:'فوّل من البنزينة',f:()=>{P.v=0;refuel(false)}}}}
   const ab=$('#act');if(a){if(lastAct!==a.t){ab.textContent=a.t;lastAct=a.t}ab.onclick=()=>{ab.hidden=true;a.f()};ab.hidden=false}else{ab.hidden=true;lastAct=''}
   $('#ctl').hidden=!(state==='drive'||state==='stalled')}
@@ -436,7 +460,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
     P.bv-=P.bounce*60*dt+P.bv*6*dt;P.bounce=clamp(P.bounce+P.bv*dt,-.12,.25);
     // تعليق: ميل لقدام/لورا مع التسارع والفرامل، وميل للجنب في اللفّة (زنبرك + مخمّد)
     {const acc=(P.v-(P.pvPrev??P.v))/Math.max(dt,1e-3);P.pvPrev=P.v;const dh=(P.h-(P.hPrev??P.h))/Math.max(dt,1e-3);P.hPrev=P.h;
-     const soft=1+(P.car.weight-1)*.5+(P.fault&&P.fault.id==='shocks'?1:0);
+     const soft=1+(P.car.weight-1)*.5+(P.fault&&P.fault.id==='shocks'?1.2:0)+(1-hp('susp'))*.9;
      const tp=clamp(acc*.011*soft,-.07,.05),tr=clamp(-dh*P.v*.05*soft,-.06,.06);
      P.pitchV=(P.pitchV||0)+((tp-(P.pitch||0))*70-(P.pitchV||0)*7)*dt;P.pitch=(P.pitch||0)+P.pitchV*dt;
      P.rollV=(P.rollV||0)+((tr-(P.roll||0))*60-(P.rollV||0)*6.5)*dt;P.roll=(P.roll||0)+P.rollV*dt}
@@ -520,7 +544,7 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-window.__g={showcase,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={showcase,maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 
 /* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
 let inside=false;
@@ -549,7 +573,7 @@ function askTilt(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOri
 for(const id of ['hornC','hornB']){const b=$('#'+id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');horn(true)});const off=()=>{b.classList.remove('on');horn(false)};b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}
 // إيقاف
 let preState='drive';
-function togglePause(){if(state==='paused')return resume();if(!['drive','stalled','push','repair','dialog'].includes(state))return;preState=state;state='paused';hornOff();engineSound(false,0,0);$('#pause').hidden=false}
+function togglePause(){if(state==='paused')return resume();if(!['drive','stalled','push','repair','dialog'].includes(state))return;preState=state;state='paused';hornOff();engineSound(false,0,0);$('#pause').hidden=false;const cd=$('#condP');if(cd&&P.wear)cd.innerHTML='<b>حالة العربية</b>'+Object.keys(COMP).map(k=>`<div class="cr"><span>${COMP[k]}</span><i><em style="width:${P.wear[k]|0}%;background:${P.wear[k]<30?'#d7263d':P.wear[k]<60?'#e8a21a':'#2f8f4e'}"></em></i></div>`).join('')}
 function resume(){$('#pause').hidden=true;$('#settings').hidden=true;state=preState;last=performance.now()}
 $('#pauseB').onclick=togglePause;$('#resumeB').onclick=resume;
 $('#quitB').onclick=()=>{$('#pause').hidden=true;over('quit')};
