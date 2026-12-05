@@ -16,7 +16,7 @@ export async function audioInit() {
     buildEngine(); buildAmbience(); AU.ready = true;
   } catch (e) { AU.C = null }
 }
-function loop(name, gain = 0) { const C = AU.C, s = C.createBufferSource(); s.buffer = AU.buf[name]; s.loop = true; const g = C.createGain(); g.gain.value = gain; s.connect(g); s.start(0, Math.random() * (s.buffer ? s.buffer.duration : 0)); return { s, g } }
+function loop(name, gain = 0) { const C = AU.C, s = C.createBufferSource(); s.buffer = AU.buf[name]; s.loop = true; if (s.buffer) { s.loopStart = .06; s.loopEnd = s.buffer.duration - .06 } const g = C.createGain(); g.gain.value = gain; s.connect(g); s.start(0, Math.random() * (s.buffer ? s.buffer.duration : 0)); return { s, g } }
 // الماتور: طبقتين (رايق + عالي) بيتغيّروا مع الـ RPM + فلتر مع دواسة البنزين
 function buildEngine() { const C = AU.C; const LO = AU.buf.engine_idle ? 'engine_idle' : 'Car_Engine_Loop', HI = AU.buf.engine_high ? 'engine_high' : (AU.buf.Car2_Engine_Loop ? 'Car2_Engine_Loop' : LO); if (!AU.buf[LO]) return;
   const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = .5;
@@ -40,7 +40,7 @@ export function engineSound(on, rpm, thr, rough, exhaust) { const E = AU.eng; if
   const x = clamp((r - 1800) / 2200, 0, 1);
   E.low.g.gain.setTargetAtTime(1 - x * .7, t, .1); E.high.g.gain.setTargetAtTime(x * .9, t, .1);
   const f = r / 30; E.o1.frequency.setTargetAtTime(f, t, .05); E.o2.frequency.setTargetAtTime(f * .5, t, .05); E.lfo.frequency.setTargetAtTime(f * .5, t, .05);
-  E.slp.frequency.setTargetAtTime(140 + thr * 260, t, .08); E.sg.gain.setTargetAtTime(.32 + thr * .25, t, .08);
+  E.slp.frequency.setTargetAtTime(140 + thr * 260, t, .08); E.sg.gain.setTargetAtTime((E.own ? .12 : .32) + thr * (E.own ? .1 : .25), t, .08);
   E.lp.frequency.setTargetAtTime(700 + thr * 1500 + (exhaust ? 1200 : 0), t, .08);
   E.ng.gain.setTargetAtTime(exhaust ? .2 + thr * .25 : 0, t, .1);
   let vol = on && !AU.muted ? .55 + thr * .3 : 0;
