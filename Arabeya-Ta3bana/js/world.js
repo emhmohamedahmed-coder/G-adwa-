@@ -126,7 +126,7 @@ function mbox(w, h, d, tile = 3) { const k = [w, h, d, tile].map(v => v.toFixed(
 const G = { box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 12), ico: new THREE.IcosahedronGeometry(1, 1), ico0: new THREE.IcosahedronGeometry(1, 0), tire: new THREE.TorusGeometry(.28, .11, 8, 16) };
 
 // ---------- بناء قطعة شارع ----------
-export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], bridges: [], radars: [], nextBridge: ri(14, 22) };
+export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], bridges: [], radars: [], lights: [], nextLight: 6, nextBridge: ri(14, 22) };
 // طلعة الكوبري: موجب قبل البداية، سالب قبل النهاية
 W.onBridge = z => W.bridges.some(b => z < b.z0 + 2 && z > b.z1 - 2);
 W.bridgeAt = pz => { for (const b of W.bridges) { const a = pz - b.z0, e = pz - b.z1; if (a > -5 && a < 130) return .0009; if (e > 0 && e < 130 && pz < b.z0) return -.0009 } return 0 };
@@ -247,6 +247,27 @@ function buildBridgeSeg(i, B, z0, zc) {
     B.add(G.box, std('radarStripe', { color: 0xe8b400 }), 6.2, 5.07, rz, 0, .46, .06, .71);
     const sg = new THREE.Mesh(G.plane, signMat('رادار', '#1d4fa0', '#ffffff')); sg.scale.set(1.6, .55, 1); sg.position.set(7.2, 3.3, rz + .2); B.extra.push(sg) }
 }
+// إشارة مرور: عمود على الجنبين + لمبات (خامات منفصلة عشان تنور وتطفي) + خط وقوف + كاميرا مراقبة
+const LAMP = { r: [0xff2a1a, 0x3a0a08], y: [0xffb400, 0x3a2a00], g: [0x2aff6a, 0x063a14] };
+function trafficLight(B, _, z, i) {
+  const L = { z, seg: i, off: Math.random() * 18, mats: [] };
+  for (const s of [1, -1]) { const lz = s > 0 ? z : z - 12;
+    B.add(G.cyl, mats.pole(), s * 7.15, 2.6, lz, 0, .14, 5.2, .14); B.add(G.box, mats.pole(), s * 5.6, 5.1, lz, 0, 3.2, .1, .1);
+    const head = new THREE.Group(); head.position.set(s * 4.4, 4.55, lz); head.rotation.y = s > 0 ? 0 : Math.PI;
+    const box = new THREE.Mesh(G.box, std('tlBox', { color: 0x1a1a1a, roughness: .6 })); box.scale.set(.42, 1.15, .3); head.add(box);
+    const ls = {};
+    for (const [k, y] of [['r', .36], ['y', 0], ['g', -.36]]) { const m = new THREE.MeshStandardMaterial({ color: LAMP[k][1], emissive: LAMP[k][1], emissiveIntensity: 1 }); const l = new THREE.Mesh(new THREE.CircleGeometry(.13, 16), m); l.position.set(0, y, .16); head.add(l); ls[k] = m;
+      const vis = new THREE.Mesh(G.box, std('tlVisor', { color: 0x111111 })); vis.scale.set(.32, .04, .18); vis.position.set(0, y + .15, .24); head.add(vis) }
+    L.mats.push(ls); B.extra.push(head);
+    B.add(G.box, mats.line(), s * 3.7, .013, lz, 0, 4.2, .01, .4);   // خط الوقوف
+    // كاميرا مراقبة على العمود
+    B.add(G.box, std('cctv', { color: 0xe8e8e4, roughness: .4 }), s * 6.9, 5.45, lz + .2, 0, .22, .2, .5); B.add(G.box, mats.dark(), s * 6.9, 5.45, lz - .06, 0, .14, .12, .04);
+  }
+  for (let k = -6; k <= 6; k++) B.add(G.box, std('zebra', { color: 0xeeeae0, roughness: .8 }), k * 1.1, .012, z - 2.2, 0, .55, .01, 2.6);
+  W.lights.push(L);
+}
+export function lightState(L, t) { const c = (t + L.off) % 19; return c < 9 ? 'g' : c < 11.5 ? 'y' : 'r' }
+export function lightPaint(L, st) { for (const ls of L.mats) for (const k of ['r', 'y', 'g']) { const on = k === st, m = ls[k]; m.color.setHex(LAMP[k][on ? 0 : 1]); m.emissive.setHex(LAMP[k][on ? 0 : 1]); m.emissiveIntensity = on ? 2.4 : .6 } }
 function speedSign(B, z) { B.add(G.cyl, mats.pole(), 7.2, 1.5, z, 0, .08, 3, .08);
   const s = new THREE.Mesh(new THREE.CircleGeometry(.5, 32), new THREE.MeshBasicMaterial({ map: limitTex() })); s.position.set(7.2, 3.2, z + .06); B.extra.push(s) }
 let _lim; function limitTex() { if (_lim) return _lim; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -268,6 +289,7 @@ function buildSeg(i) {
   const road = mbox(14.4, .1, SEG, 4); B.add(road, mats.asphalt(), 0, -.05, zc);
   B.add(mbox(.8, .24, SEG, 1.2), mats.median(), 0, .12, zc); B.add(G.box, mats.medTop(), 0, .245, zc, 0, .7, .01, SEG);
   for (const x of [-3.7, 3.7]) { const l = new THREE.PlaneGeometry(.16, SEG); const uv = l.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * SEG / 6); B.add(l, mats.line(), x, .012, zc, 0, 1, 1, 1, -Math.PI / 2) }
+  if (!isBridge && i >= W.nextLight) { W.nextLight = i + ri(9, 15); trafficLight(B, grpExtra => 0, z0 - 6, i) }
   if (isBridge) buildBridgeSeg(i, B, z0, zc);
   else if (i > 2 && Math.random() < .18) buildOverpass(B, zc);
   for (const s of (isBridge ? [] : [1, -1])) {
@@ -318,8 +340,8 @@ export function ensureSegments(pz) {
   const ci = Math.floor(-pz / SEG);
   while (W.genNext <= ci + AHEAD) { W.segs.set(W.genNext, buildSeg(W.genNext)); W.genNext++ }
   for (const [i, g] of W.segs) if (i < ci - 2 && W.keepSeg !== i) { scene.remove(g); dispose(g); W.segs.delete(i) }
-  const m = ci - 2; W.shops = W.shops.filter(s => s.seg >= m || s.seg === W.keepSeg); W.bumps = W.bumps.filter(s => s.seg >= m); W.holes = W.holes.filter(s => s.seg >= m); W.solids = W.solids.filter(s => s.seg >= m);
+  const m = ci - 2; W.shops = W.shops.filter(s => s.seg >= m || s.seg === W.keepSeg); W.bumps = W.bumps.filter(s => s.seg >= m); W.holes = W.holes.filter(s => s.seg >= m); W.solids = W.solids.filter(s => s.seg >= m); W.lights = W.lights.filter(s => s.seg >= m);
 }
 function dispose(g) { for (const ch of g.children) { ch.traverse(o => { if ((o.isMesh || o.isLine) && o.geometry && !Object.values(G).includes(o.geometry) && o.geometry !== G.plane) o.geometry.dispose() }) } }
-export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.radars = []; W.nextBridge = ri(14, 22) }
+export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.radars = []; W.lights = []; W.nextLight = 6; W.nextBridge = ri(14, 22) }
 export function findShop(type, pz) { let b = null; for (const s of W.shops) if (s.type === type && s.z < pz - 6 && (!b || s.z > b.z)) b = s; return b }

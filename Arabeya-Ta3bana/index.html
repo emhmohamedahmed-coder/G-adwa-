@@ -78,6 +78,7 @@ body:not(.touch) #bHorn{display:none}
 #condP{text-align:right;margin:4px 0 10px;font-size:13px}#condP .cr{display:flex;align-items:center;gap:8px;margin:3px 0}#condP .cr span{width:118px}#condP i{flex:1;height:9px;background:#0002;border-radius:5px;overflow:hidden;display:block}#condP em{display:block;height:100%}
 #achP{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:#0008}#achP[hidden]{display:none}#achP .sign{max-width:min(560px,94vw);max-height:90vh;overflow:auto;padding:16px 18px}
 .achL{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:right}.achL div{padding:6px 8px;border-radius:8px;background:#0001;opacity:.55}.achL div.on{opacity:1;background:#ffc92833}.achL b{display:block;font-size:14px}.achL small{font-size:11px}.topL{text-align:right;margin:4px 0 10px;padding-inline-start:20px;font-size:13px}#achP h3{margin:10px 0 4px}
+#colors{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px;align-items:center}#colors small{font-size:12px;font-weight:700;opacity:.7}.sw{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #c9b88f;padding:0}.sw.sel{box-shadow:0 0 0 3px var(--ink);transform:scale(1.12)}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:9;transition:opacity .5s}
 #bPush:active{transform:translate(3px,3px) scale(.96);box-shadow:1px 1px 0 var(--ink)}
 #bClutch{padding:12px 22px;font:24px/1.2 Lalezar,Cairo,sans-serif;background:#d9f5df;animation:pop .2s}
@@ -229,6 +230,7 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
     <h1>عربية تعبانة</h1>
     <p class="lead">معاك ٥٬٠٠٠ جنيه وعربية من أيام زمان. اطلع بيها في شوارع مصر، ولما تعطل انزل زُقها. شوف هتمشي كام كيلو قبل ما الفلوس تخلص.</p>
     <div id="cars"></div>
+    <div id="colors"></div>
     <p class="keys"><button id="qBtn" class="qb">الإعدادات</button> <button id="achBtn" class="qb">🏆 الإنجازات</button></p>
     <button id="go" class="big">دوّر العربية</button>
     <p id="best"></p>
