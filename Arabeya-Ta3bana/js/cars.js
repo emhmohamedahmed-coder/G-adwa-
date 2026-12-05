@@ -277,10 +277,10 @@ export function buildVan(kind, color, opt = {}) {
   const glass = MAT.glass();
   if (kind === 'pickup') {
     const x0 = hl - 1.75, x1 = hl - 1.0;
-    mesh(extrudeSide([[x0, .96], [x0, 1.62], [x1 - .3, 1.64], [x1, 1.0], [x0, .96]], W - .06, .05), paint, body);
-    for (const s of [-1, 1]) { const sw = mesh(rbox(.03, .42, .5, .03), glass, body); sw.position.set(s * (W / 2 - .02), 1.32, -(x0 + .38)) }
-    const ws = mesh(rbox(W - .3, .5, .03, .02), glass, body); ws.position.set(0, 1.33, -(x1 - .16)); ws.rotation.x = -Math.atan2(.3, .62);
-    const bw = mesh(rbox(W - .3, .32, .03, .02), glass, body); bw.position.set(0, 1.38, -(x0 - .015));
+    { const base = .98, roof = 1.64, cw = W - .1, rl = [[x0 - .02, base], [x0, roof - .04], [x0 + .05, roof], [x1 - .32, roof], [x1, base]], gst = []; for (let i = 0; i <= 30; i++) gst.push(x0 - .02 + (x1 - x0 + .02) * i / 30);
+      const gsec = x => { const yt = lerpPts(rl, x), hb = cw / 2, ht = hb * .9, f = Math.min(1, (yt - base) / .12); return [[hb, base - .02], [hb, base + .3 * f], [hb - (hb - ht) * f, yt - .04 * f], [ht * .9, yt], [0, yt + .02 * f]] };
+      loft(gst, gsec, (x, seg) => seg === 0 ? 'p' : seg === 1 ? ((x > x0 + .1 && x < x1 - .4) ? 'g' : 'p') : (x > x1 - .3 ? 'g' : 'p'), { g: glass, p: paint }, 'p').children.slice().forEach(o => body.add(o));
+      const bw = mesh(rbox(W - .36, .32, .02, .02), glass, body); bw.position.set(0, 1.36, -(x0 - .035)) }
     // صندوق النقل
     for (const s of [-1, 1]) { const sd = mesh(rbox(.06, .38, 1.9, .02), paint, body); sd.position.set(s * (W / 2 - .03), 1.15, -(-hl + .98)) }
     const tg = mesh(rbox(W, .38, .06, .02), paint, body); tg.position.set(0, 1.15, hl - .03);
@@ -314,9 +314,15 @@ export function buildTuk(color = 0xe8a21a) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const blk = paintMat(0x1e1e20, .45, 3), yel = paintMat(color, .4, 4), canvas = once('tukcan', () => new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: .95, side: THREE.DoubleSide }));
   // جسم تحت أسود بانحناءة قدام
-  mesh(extrudeSide([[-1.2, .32], [-1.25, .95], [.25, .95], [.75, .9], [1.18, .7], [1.22, .38], [1.0, .3], [-1.2, .32]], 1.32, .07), blk, body);
-  // الوش الأصفر والكابينة
-  const fr = mesh(rbox(1.3, .32, .55, .06), yel, body); fr.position.set(0, 1.1, -.92);
+  { const top = [[-1.24, .9], [-1.17, .97], [.3, .97], [.75, .93], [1.12, .76], [1.24, .48]];
+    const hw = x => x < .3 ? .66 : .66 - (x - .3) * .27, sec = x => { const w = hw(x), t = lerpPts(top, x), yb = .3; return [[0, yb], [w * .9, yb], [w, yb + .1], [w * 1.01, (yb + t) / 2], [w * .97, t - .06], [w * .82, t], [0, t + .02]] };
+    const st = []; for (let i = 0; i <= 40; i++) st.push(-1.24 + 2.48 * i / 40);
+    loft(st, sec, (x, seg) => seg === 0 ? 'u' : 'p', { p: blk, u: MAT.under() }, 'p').children.slice().forEach(o => body.add(o));
+    // الوش الأصفر المدوّر (كابينة السواق)
+    const nt = [[.42, 1.42], [.6, 1.4], [1.0, 1.22], [1.2, .98]], nst = []; for (let i = 0; i <= 20; i++) nst.push(.42 + .78 * i / 20);
+    const nsec = x => { const w = .64 - Math.max(0, x - .5) * .3, t = lerpPts(nt, x), b = .95; return [[w * .98, b], [w, (b + t) / 2], [w * .94, t - .05], [w * .75, t], [0, t + .02]] };
+    loft(nst, nsec, () => 'y', { y: yel }, 'y').children.slice().forEach(o => body.add(o)) }
+  const fr = { position: new THREE.Vector3() };
   const ws = mesh(rbox(1.18, .62, .03, .03), MAT.glass(), body); ws.position.set(0, 1.55, -.95); ws.rotation.x = .08;
   const bar = mesh(rbox(1.34, .1, .12, .04), yel, body); bar.position.set(0, 1.9, -.95);
   const roof = mesh(rbox(1.42, .06, 2.25, .03), canvas, body); roof.position.set(0, 1.97, .1);
