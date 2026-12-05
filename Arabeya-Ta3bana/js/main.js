@@ -35,14 +35,15 @@ function pickType(){let r=Math.random();for(const [t,w] of VTYPES){if((r-=w)<0)r
 function makeVeh(type){if(type==='horse'||type==='donkey'){const c=buildCart(type);return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update,cart:1}}
   if(type==='moto'){const c=buildMoto();return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update}}
   const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
+const FZ=()=>P&&Math.cos(P.h)<0?1:-1;
 function laneFree(x,z,gap){for(const t of TR)if(Math.abs(t.x-x)<1.8&&Math.abs(t.z-z)<gap)return false;
   if(P&&Math.abs(P.x-x)<1.9&&Math.abs(P.z-z)<gap+4)return false;return true}
 function placeVeh(t,first){
   for(let a=0;a<12;a++){let x,z;
     if(t.wrong){x=6.05;z=P.z-rnd(90,200)}
-    else if(t.cart){x=t.dir===1?5.15:-5.15;z=first?P.z-rnd(-20,220):P.z-rnd(150,AHEAD*SEG-30)}
-    else if(t.dir===1){x=pick([2.2,5.15]);z=first?P.z-rnd(-30,240):(Math.random()<.25&&P.v>2?P.z+rnd(45,70):P.z-rnd(170,AHEAD*SEG-30))}
-    else{x=pick([-2.2,-5.15]);z=first?P.z-rnd(-30,240):P.z-rnd(150,AHEAD*SEG-30)}
+    else if(t.cart){x=t.dir===1?5.15:-5.15;z=first?P.z-rnd(-20,220):P.z+FZ()*rnd(150,AHEAD*SEG-30)}
+    else if(t.dir===1){x=pick([2.2,5.15]);z=first?P.z-rnd(-30,240):(Math.random()<.25&&P.v>2?P.z-FZ()*rnd(45,70):P.z+FZ()*rnd(170,AHEAD*SEG-30))}
+    else{x=pick([-2.2,-5.15]);z=first?P.z-rnd(-30,240):P.z+FZ()*rnd(150,AHEAD*SEG-30)}
     if(laneFree(x,z,14)){t.x=t.lane=x;t.z=z;t.v=t.vmax*rnd(.6,1);t.block=0;return}}
   t.z=P.z-9999}
 function showcase(list){for(const t of TR)scene.remove(t.g);TR.length=0;for(const [type,dir,x,dz] of list){const v=makeVeh(type);const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:false,vmax:0,v:0,x,z:P.z+dz,lane:x,block:0,honk:99,anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t)}}
@@ -71,7 +72,7 @@ function updTraffic(dt){const ob=obstacles();
     else t.block=0;
     if(Math.abs(t.x-t.lane)>.01)t.x+=clamp(t.lane-t.x,-2.4*dt,2.4*dt);
     t.z+=fwd*t.v*dt;
-    const far=t.dir===1?(t.z>P.z+75||t.z<P.z-AHEAD*SEG):(t.z>P.z+40||t.z<P.z-AHEAD*SEG);
+    const rel=(t.z-P.z)*FZ(),far=rel>AHEAD*SEG||rel<-(t.dir===1?75:40);
     if(far)placeVeh(t,false);
     t.g.position.set(t.x,0,t.z);t.g.rotation.y=(t.dir===1?0:Math.PI)+(t.lane-t.x)*.12*(t.dir===1?-1:1);if(t.anim)t.anim(dt,t.v,Math.abs(t.z-P.z)<70)}
   // كلاكسات عشوائية من الزحمة
@@ -79,7 +80,7 @@ function updTraffic(dt){const ob=obstacles();
 
 // ---------- المشاة ----------
 const PEDS=[];
-function spawnPed(p,first){const s=Math.random()<.5?1:-1;p.side=s;p.x=s*rnd(8,10);p.z=first?P.z-rnd(-30,150):P.z-rnd(60,160);p.dir=Math.random()<.5?1:-1;p.v=rnd(1,1.4);p.mode='walk';p.hurt=0;
+function spawnPed(p,first){const s=Math.random()<.5?1:-1;p.side=s;p.x=s*rnd(8,10);p.z=first?P.z-rnd(-30,150):P.z+FZ()*rnd(60,160);p.dir=Math.random()<.5?1:-1;p.v=rnd(1,1.4);p.mode='walk';p.hurt=0;
   p.g.userData.fallTo=0;p.g.userData.fall=0;p.g.userData.inner.rotation.x=0;p.g.userData.inner.position.y=0;
   if(!first&&Math.random()<.22){p.mode='wait';p.x=s*7.8;p.wait=rnd(.5,3)}}
 function carNear(x,z){for(const t of TR){const toward=(z-t.z)*(t.dir===1?-1:1);if(Math.abs(t.x-x)<t.W/2+.9&&toward>-t.L/2-1&&toward<t.L/2+2+t.v*1.6)return true}
@@ -89,7 +90,7 @@ function walkTo(p,tx,tz,dt,sp){const dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);if(
 function updPeds(dt){
   for(const p of PEDS){
     const near=Math.abs(p.z-P.z)<70;
-    p.g.visible=!((p.mode==='walk'||p.mode==='wait')&&W.onBridge(p.z));
+    p.g.visible=!((p.mode==='walk'||p.mode==='wait'||p.mode==='cross')&&W.noPed(p.z));
     if(p.mode==='board'||p.mode==='riding'||p.mode==='alight')continue;
     if(p.mode==='helper'||p.mode==='down'||p.mode==='busy'){updPerson(p.g,dt,near);p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z);continue}
     let an='walk',ts=1,dx=0,dz=0;
@@ -107,7 +108,7 @@ function updPeds(dt){
     if(dx||dz){p.x+=dx*dt;p.z+=dz*dt;p.g.rotation.y=Math.atan2(-dx,-dz)}
     setAnim(p.g,an,an==='walk'?ts*(p.v/1.2):1);updPerson(p.g,dt,near);
     p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z);
-    if(P&&(p.z>P.z+50||p.z<P.z-200)&&p.mode!=='flee'&&p.mode!=='gather')spawnPed(p,false)}}
+    if(P&&((p.z-P.z)*FZ()<-50||(p.z-P.z)*FZ()>200)&&p.mode!=='flee'&&p.mode!=='gather')spawnPed(p,false)}}
 // الكلاكس بيخلي اللي في الشارع يجري على الرصيف
 function hornScare(){for(const p of PEDS)if((p.mode==='cross'||p.mode==='wait'||p.mode==='walk')&&Math.abs(p.x)<7.6&&P.z-p.z>-2&&P.z-p.z<30){p.mode='flee';p.tx=p.x>0?8.6:-8.6}}
 
@@ -213,7 +214,7 @@ function refuel(fault){state='dialog';const need=P.car.tank-P.fuel;
   dialog('البنزينة',`التانك فيه ${fmt(P.fuel)} لتر من ${fmt(P.car.tank)}. اللتر بـ ${fmt(FUEL_PRICE)} جنيه.`,btns)}
 function tow(shop,cost){pay(cost);P.stats.tows++;state='tow';
   fade(pick(['اتصلت بالونش.. قالك "خمس دقايق يا باشا" وجه بعد ساعة','الونش شال العربية وانت قاعد جنب السواق بتشرب شاي','الونش جه وفاصل في الحساب.. بس وصّلك']),()=>{
-    P.towed+=Math.max(0,P.z-shop.z);P.z=shop.z+6;P.x=6.25;P.v=0;P.h=0;P.dist=Math.max(P.dist,-P.z);P.lastZ=P.lastZ0=P.z;ensureSegments();
+    P.towed+=Math.max(0,P.z-shop.z);P.z=shop.z+6;P.x=6.25;P.v=0;P.h=0;P.lastZ=P.lastZ0=P.z;ensureSegments();
     for(const t of TR)if(Math.abs(t.z-P.z)<12&&t.dir===1)placeVeh(t,false);
     if(shop.virt){const real=W.shops.find(s=>s.type===shop.type&&Math.abs(s.z-P.z)<40);if(real)shop=real}arrive(shop)},2400)}
 function arrive(shop){P.v=0;P.hinted=0;P.target=null;if(P.fault&&P.fault.id==='fuel')return refuel(true);if(!P.fault){state='drive';return}
@@ -274,11 +275,27 @@ function updBoard(dt){if(!P)return;for(const p of PEDS){
     else{setAnim(p.g,'walk',1.2);updPerson(p.g,dt,true);p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z)}}
   else if(p.mode==='riding'){p.g.visible=true;updPerson(p.g,dt,true)}
   else if(p.mode==='alight'){p.g.visible=true;if(walkTo(p,8.8,p.z+.6,dt,1.4)){p.mode='walk';p.dir=1;p.side=1;P.boarding=0}else{setAnim(p.g,'walk',1.2);updPerson(p.g,dt,true);p.g.position.set(p.x,Math.abs(p.x)>7.2&&Math.abs(p.x)<10.2?.2:0,p.z)}}}}
+// ===== مواقف الشارع المصري العشوائية =====
+let evNext=600,EV=null;
+function updEvents(dt){if(!P||state!=='drive')return;
+  if(EV){EV.t+=dt;EV.upd&&EV.upd(dt);if(EV.t>EV.dur){EV.end&&EV.end();EV=null}return}
+  if(P.dist<evNext)return;evNext=P.dist+rnd(500,900);const hw=W.isHW(P.z);
+  const opts=['micro','wedding','checkpoint'];const k=pick(hw?['checkpoint','wedding']:opts);
+  if(k==='micro'){const t=TR.find(t=>t.dir===1&&(t.type==='micro'||t.type==='ramses'||t.type==='suzuki')&&Math.abs(t.x-P.x)<1.6&&t.z<P.z-12&&t.z>P.z-60);
+    if(t){const vm=t.vmax;t.vmax=0;EV={t:0,dur:6,end:()=>{t.vmax=vm}};shout('🚐 الميكروباص اللي قدامك وقف فجأة يحمّل ركاب! "عتبة عتبة عتبة!"','bad');farHorn(20)}}
+  else if(k==='wedding'){const cars=TR.filter(t=>t.dir===1&&!t.cart&&t.type!=='moto'&&t.z<P.z-15&&t.z>P.z-140).slice(0,3);
+    if(cars.length){const old=cars.map(t=>t.vmax);cars.forEach(t=>{t.vmax=4.2;t.wed=1});EV={t:0,dur:22,upd:dt=>{if(Math.random()<dt*3)farHorn(rnd(8,30))},end:()=>cars.forEach((t,i)=>{t.vmax=old[i];t.wed=0})};shout('💃 زفّة! عربيات الفرح ماشية بالراحة وكلاكسات من كل حتة.. استحمل','good')}}
+  else if(k==='checkpoint'){const z=P.z-90;const cop=buildVehicle('police');cop.position.set(6.3,0,z);scene.add(cop);const cones=[];
+    for(let i=0;i<6;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.18,.55,10),new THREE.MeshStandardMaterial({color:0xff6a00,roughness:.5}));c.position.set(4.6-i*.4,.27,z+6+i*1.2);c.castShadow=true;scene.add(c);cones.push(c)}
+    const off=makePerson('man',{top:'#e8e6df',bottom:'#1d1d22',hair:'#1d1712'});off.position.set(5.2,0,z+2);off.rotation.y=-Math.PI/2;scene.add(off);setAnim(off,'idle');
+    let done=0;shout('🚓 كمين قدام بـ٩٠ متر.. هدّي السرعة','bad');
+    EV={t:0,dur:40,upd:dt=>{updPerson(off,dt);if(!done&&P.z<z+3){done=1;const kmh=P.v*3.6;if(kmh>30){const fine=Math.round(300*DF().price/50)*50;pay(fine);shout(`أمين الشرطة: "رخصك يا أسطى.. وانت داخل على الكمين بـ${fmt(kmh)}!" — مخالفة ${fmt(fine)} ج`,'bad')}else shout('أمين الشرطة: "اتفضل يا باشا.. ربنا معاك"','good')}},
+      end:()=>{scene.remove(cop);scene.remove(off);cones.forEach(c=>scene.remove(c))}}}}
 // ===== التوصيلات: ناس بتشاور على الرصيف، توصّلهم وتاخد أجرة =====
 const PLACES=['محطة مصر','العتبة','الجامعة','موقف عبود','المستشفى','السيدة زينب','الحسين','الكوربة','سوق الجمعة','مدينة نصر','رمسيس','الدقي'];
 let hailNext=250;
 function updMissions(dt){if(state!=='drive'||!P)return;const M=P.mission;
-  if(!M&&!P.fault&&P.dist>hailNext&&!PEDS.some(p=>p.mode==='hail')){const p=PEDS.find(p=>(p.mode==='walk'||p.mode==='wait')&&p.z<P.z-50&&p.z>P.z-130);if(p){p.mode='hail';p.x=7.9;p.side=1;p.g.userData.pose='beg';hailNext=P.dist+rnd(380,700);
+  if(!M&&!P.fault&&P.dist>hailNext&&!PEDS.some(p=>p.mode==='hail')){const p=PEDS.find(p=>(p.mode==='walk'||p.mode==='wait')&&p.z<P.z-50&&p.z>P.z-130&&!W.noPed(p.z));if(p){p.mode='hail';p.x=7.9;p.side=1;p.g.userData.pose='beg';hailNext=P.dist+rnd(380,700);
     const van=['micro','suzuki','pickup','ramses'].includes(P.car.type);p.cargo=van&&Math.random()<.5;shout(p.cargo?'📦 تاجر بيشاور لك على اليمين: عايز يشحن بضاعة!':'🙋 واحد بيشاور لك على اليمين: توصيلة!')}}
   for(const p of PEDS)if(p.mode==='hail'&&p.z>P.z+30){p.mode='walk';p.offer=null;p.g.userData.pose=''}}
 function hailAct(){const p=PEDS.find(p=>p.mode==='hail'&&Math.abs(p.z-P.z)<9);if(!p||P.mission||P.x<4||P.v>3.5)return null;
@@ -418,21 +435,27 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   if(state==='dialog')P.v-=6*dt;
   P.v=Math.max(0,P.v);P.thr+=((gas?1:0)-P.thr)*Math.min(1,dt*6);
   const st=ctl||state==='stalled'?clamp(steerAnalog()+(K.right?1:0)-(K.left?1:0),-1,1):0;P.steer=st;
-  const ht=-st*(.32+.9*clamp(1-P.v/6.5,0,1))*Math.min(1,P.v/1.5)+(f&&f.id==='tire'?-.03:0);P.h+=(ht-P.h)*Math.min(1,dt*5);
-  P.x-=Math.sin(P.h)*P.v*dt;P.z-=Math.cos(P.h)*P.v*dt;updWear(dt,P.z-z0w);
+  // دركسيون حقيقي: العربية بتلف طول ما انت لافف (تقدر تعمل يوتيرن)، ولو سبت الدركسيون بتتعدل لوحدها مع الشارع
+  const yaw=-st*P.v/(2.6+P.v*P.v*.15)*(1+.35*clamp(1-P.v/5,0,1))+(f&&f.id==='tire'&&P.v>1?-.05:0);P.h+=yaw*dt;
+  if(P.h>Math.PI)P.h-=2*Math.PI;if(P.h<-Math.PI)P.h+=2*Math.PI;
+  if(Math.abs(st)<.05&&P.v>.5){const tgt=Math.cos(P.h)>=0?0:(P.h>0?Math.PI:-Math.PI),d=tgt-P.h;if(Math.abs(d)<.55)P.h+=d*Math.min(1,dt*1.6)}
+  const px0=P.x,pz0=P.z;P.x-=Math.sin(P.h)*P.v*dt;P.z-=Math.cos(P.h)*P.v*dt;updWear(dt,Math.hypot(P.x-px0,P.z-pz0));W.back=Math.cos(P.h)<0;
   const zone=shopZone();
-  if(zone){const lim=zone.xmax;if(P.x>lim){P.x=lim;P.v*=Math.pow(.6,dt)}if(P.x>10.4){P.z=clamp(P.z,zone.z0,zone.z1)}if(P.x>6.6&&!P.onCurb){P.onCurb=1;P.bv=1;sBump()}}
+  if(zone){const lim=zone.xmax;if(P.x>lim){P.x=lim;P.v*=Math.pow(.6,dt)}if(P.x>10.4){P.z=clamp(P.z,zone.z0,zone.z1)}}
   else if(P.x>6.5){P.x=6.5;if(P.v>3){P.v*=.97;if(Math.random()<.02)shout('حاسب الرصيف!')}}
-  if(P.x<6.4)P.onCurb=0;
-  if(P.x<1.05){P.x=1.05;if(P.v>3)P.v*=.97}
-  const ds=Math.max(0,P.lastZ-P.z);P.lastZ=P.z;P.dist=Math.max(P.dist,-P.z);
+  if(P.x<-6.5){P.x=-6.5;if(P.v>3)P.v*=.97}
+  // الجزيرة اللي في النص: مش هتعدّيها غير من فتحة اليوتيرن
+  const ut=W.uturns.find(u=>Math.abs(P.z-u.z)<u.half);P.side=P.side||1;
+  if(!ut){if(P.side>0&&P.x<1.05){P.x=1.05;if(P.v>3)P.v*=.97}else if(P.side<0&&P.x>-1.05){P.x=-1.05;if(P.v>3)P.v*=.97}}
+  if(Math.abs(P.x)>1.05){const ns=Math.sign(P.x);if(ns!==P.side){P.side=ns;if(ns<0)shout('↩ عملت يوتيرن.. انت دلوقتي راجع في الناحية التانية','good');else shout('رجعت لاتجاهك الأصلي 👍','good')}}
+  const ds=Math.hypot(P.x-px0,P.z-pz0);P.lastZ=P.z;P.dist+=ds;
   if(P.engine){P.fuel=Math.max(0,P.fuel-c.cons*ds/1000);
     const r=P.v/c.top;const cw=hp('cool');let dT=(r>.68?(r-.6)*13*c.heat*(1+Math.max(0,.6-cw)*2.2):(cw<.25&&P.engine?1.2:-5))*dt;if(f&&f.heat)dT+=7*dt;P.temp=clamp(P.temp+dT,25,100)}
   else P.temp=Math.max(25,P.temp-3*dt);
-  for(const b of W.bumps)if(P.lastZ0>b.z&&P.z<=b.z&&P.x>.5){if(P.v>7){sBoing();P.bv=3.2*(1.6-hp('susp')*.6);P.pitchV=(P.pitchV||0)+1.6;wear('susp',P.v*.7);shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
+  for(const b of W.bumps)if(P.lastZ0!==P.z&&(P.lastZ0-b.z)*(P.z-b.z)<=0&&P.x>.5){if(P.v>7){sBoing();P.bv=3.2*(1.6-hp('susp')*.6);P.pitchV=(P.pitchV||0)+1.6;wear('susp',P.v*.7);shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
       if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.05)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','exhaust','plugs'])),600)}else{P.bv=1.2;sBump()}}
   for(const r of W.radars)if(!r.done&&P.lastZ0>r.z&&P.z<=r.z){r.done=1;const kmh=Math.abs(P.v)*3.6;if(kmh>60){const fine=kmh>70?600:300;pay(fine);const f=$('#flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .6s';f.style.opacity=0});oneShot('Car_Parking_Brake',.4,2);shout(`📸 الرادار صوّرك ${fmt(kmh)} كم/س على كوبري الـ٦٠.. مخالفة ${fmt(fine)} جنيه`,'bad')}else{P.stats.radarOk=(P.stats.radarOk||0)+1;shout('عدّيت الرادار بالراحة 👌','good')}}
-  for(const h of W.holes)if(P.lastZ0>h.z&&P.z<=h.z&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;wear('tire',P.v*.5);wear('susp',P.v*.35);P.rollV=(P.rollV||0)+(h.x>P.x?-1:1)*(P.v>6?1.4:.5);if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
+  for(const h of W.holes)if(P.lastZ0!==P.z&&(P.lastZ0-h.z)*(P.z-h.z)<=0&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;wear('tire',P.v*.5);wear('susp',P.v*.35);P.rollV=(P.rollV||0)+(h.x>P.x?-1:1)*(P.v>6?1.4:.5);if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
   P.lastZ0=P.z;
   P.crashCd-=dt;collide(dt);
   // خبط المشاة
@@ -538,7 +561,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
     else if(state==='push')updPush(dt);
     else if(state==='repair'&&R)updRepair(dt);
     if(POLICE)updPolice(dt);
-    ensureSegments();updTraffic(dt);updPeds(dt);updBeggars(dt);updCurve(dt);updFx(dt);updMissions(dt);updLights(dt);checkDriveIn();if(P.seat){P.seat.visible=!inside&&!driver.visible&&state!=='over';if(P.seat.visible)updPerson(P.seat,dt)}updBoard(dt);if(Math.random()<dt*2)setCrowd(state==='menu'?.4:Math.min(1,PEDS.filter(p=>p.g.visible&&Math.abs(p.z-P.z)<25).length/4));if((T*2|0)!==((T-dt)*2|0))ach();updRpm(dt);
+    ensureSegments();updTraffic(dt);updPeds(dt);updBeggars(dt);updCurve(dt);updFx(dt);updMissions(dt);updLights(dt);updEvents(dt);checkDriveIn();if(P.seat){P.seat.visible=!inside&&!driver.visible&&state!=='over';if(P.seat.visible)updPerson(P.seat,dt)}updBoard(dt);if(Math.random()<dt*2)setCrowd(state==='menu'?.4:Math.min(1,PEDS.filter(p=>p.g.visible&&Math.abs(p.z-P.z)<25).length/4));if((T*2|0)!==((T-dt)*2|0))ach();updRpm(dt);
     if(driver.visible)updPerson(driver,dt);if(R&&R.mech)updPerson(R.mech,dt);
     P.bv-=P.bounce*60*dt+P.bv*6*dt;P.bounce=clamp(P.bounce+P.bv*dt,-.12,.25);
     // تعليق: ميل لقدام/لورا مع التسارع والفرامل، وميل للجنب في اللفّة (زنبرك + مخمّد)
@@ -547,7 +570,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
      const tp=clamp(acc*.011*soft,-.07,.05),tr=clamp(-dh*P.v*.05*soft,-.06,.06);
      P.pitchV=(P.pitchV||0)+((tp-(P.pitch||0))*70-(P.pitchV||0)*7)*dt;P.pitch=(P.pitch||0)+P.pitchV*dt;
      P.rollV=(P.rollV||0)+((tr-(P.roll||0))*60-(P.rollV||0)*6.5)*dt;P.roll=(P.roll||0)+P.rollV*dt}
-    const m=P.mesh;m.g.position.set(P.x,0,P.z);m.g.rotation.y=P.h;
+    const m=P.mesh;{const ax=Math.abs(P.x),ty=ax>7.25&&ax<10.5&&!W.isHW(P.z)?.2:0;P.yo=(P.yo||0)+(ty-(P.yo||0))*Math.min(1,dt*10)}m.g.position.set(P.x,P.yo||0,P.z);m.g.rotation.y=P.h;
     m.body.position.y=P.bounce+(P.jack||0)+(P.engine&&state!=='menu'?Math.sin(T*(P.rpm/60*2*6.28)/6)*.006:0);m.body.rotation.z=(P.fault&&P.fault.id==='tire'?-.035:0)-(P.jack||0)*.25+(P.roll||0);m.body.rotation.x=(P.pitch||0);
     for(const w of m.wheels){w.rotation.order='YXZ';w.rotation.x-=P.v*dt/m.r;if(w.name==='fr'||w.name==='fl')w.rotation.y+=((P.steer||0)*.45-w.rotation.y)*Math.min(1,dt*10)}
     const rough=P.fault&&(P.fault.def.drive||P.fault.id==='exhaust');
@@ -567,11 +590,11 @@ function renderCars(){$('#cars').innerHTML=CARS.map((c,i)=>`<button class="car${
   $('#colors').innerHTML=fixed?'<small>اللون ده أصلي في العربية دي</small>':PICK_COLORS.map((c,i)=>`<button class="sw${selColor===c?' sel':''}" data-i="${i}" title="${c===null?'اللون الأصلي':''}" style="background:${c===null?'conic-gradient(#e6dcc2 0 50%,#8fb0c4 0)':'#'+c.toString(16).padStart(6,'0')}"></button>`).join('');
   $('#colors').querySelectorAll('.sw').forEach(b=>b.onclick=()=>{selColor=PICK_COLORS[+b.dataset.i];renderCars();newPlayer(selCar)});
   const b=getBest();$('#best').textContent=b.km?`أحسن رقم ليك: ${fmt2(b.km)} كم بالـ${b.car}`:''}
-function cleanup(){clearPolice();releaseCrowd();if(R&&R.mech)scene.remove(R.mech);R=null;hornOff();$('#rep').hidden=true;$('#dlg').hidden=true;$('#pushUI').hidden=true;$('#act').hidden=true}
+function cleanup(){try{if(EV){EV.end&&EV.end();EV=null}}catch(e){}clearPolice();releaseCrowd();if(R&&R.mech)scene.remove(R.mech);R=null;hornOff();$('#rep').hidden=true;$('#dlg').hidden=true;$('#pushUI').hidden=true;$('#act').hidden=true}
 function menu(){cleanup();state='menu';$('#over').hidden=true;$('#menu').hidden=false;['#hud','#spd','#tgt','#ctl','#pauseB','#camB','#mirrorF'].forEach(s=>$(s).hidden=true);
   resetWorld();newPlayer(selCar);ensureSegments();makeTraffic();makePeds();makeBeggars();renderCars()}
-function play(){audioInit();hailNext=250;try{const s=new Set(JSON.parse(localStorage.getItem('ta3bana_cars')||'[]'));s.add(CARS[selCar].id);localStorage.setItem('ta3bana_cars',JSON.stringify([...s]))}catch(e){}cleanup();resetWorld();newPlayer(selCar);P.x=5.15;P.lastZ=P.lastZ0=P.z;ensureSegments();makeTraffic();makePeds();makeBeggars();
-  $('#menu').hidden=true;$('#over').hidden=true;$('#hud').hidden=$('#spd').hidden=false;$('#pauseB').hidden=$('#camB').hidden=false;state='drive';goLandscape();P.engine=false;starterSound(true);setTimeout(()=>{if(P)P.engine=true},900);
+function play(){audioInit();hailNext=250;evNext=500;EV=null;try{const s=new Set(JSON.parse(localStorage.getItem('ta3bana_cars')||'[]'));s.add(CARS[selCar].id);localStorage.setItem('ta3bana_cars',JSON.stringify([...s]))}catch(e){}cleanup();resetWorld();newPlayer(selCar);P.x=5.15;P.lastZ=P.lastZ0=P.z;ensureSegments();makeTraffic();makePeds();makeBeggars();
+  $('#menu').hidden=true;$('#over').hidden=true;$('#hud').hidden=$('#spd').hidden=false;$('#pauseB').hidden=$('#camB').hidden=false;state='drive';goLandscape();P.engine=false;if(hp('batt')<.3){starterSound(false);shout('🔋 البطارية ضعيفة.. المارش بيلف بالعافية','bad');setTimeout(()=>{if(P){starterSound(true);setTimeout(()=>{if(P)P.engine=true},900)}},2200)}else{starterSound(true);setTimeout(()=>{if(P)P.engine=true},900)}
   shout(`يلا بينا.. معاك ${fmt(P.money)} جنيه و${fmt(P.fuel)} لتر بنزين`,'good');setTimeout(()=>state==='drive'&&shout(isTouch?'دوس بنزين وامشي':'دوس السهم لفوق وامشي'),2400)}
 const RANKS=[[1,'لسه بتسخّن'],[3,'سواق غلبان'],[6,'أسطى على قده'],[10,'ملك الزقة'],[16,'أسطى طريق'],[1e9,'أسطورة العربيات التعبانة']];
 function over(why){const prev=state;state='over';setTimeout(sSadTrombone,600);engineSound(false,0,0);hornOff();sirenOff();$('#dlg').hidden=true;$('#pushUI').hidden=true;$('#act').hidden=true;$('#ctl').hidden=true;$('#tgt').hidden=true;$('#rep').hidden=true;
@@ -632,7 +655,7 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-window.__g={get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={get EVv(){return EV},get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 
 /* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
 let inside=false;
@@ -695,9 +718,9 @@ let rotOk=false;$('#rotOk').onclick=()=>{rotOk=true;checkRotate()};addEventListe
 
 /* ---------- الشحاتين على الرصيف ---------- */
 const BEG=[];
-function spawnBeggar(b,first){const s=Math.random()<.5?1:-1;b.s=s;b.x=s*8.9;b.z=first?P.z-rnd(15,180):P.z-rnd(90,200);b.g.position.set(b.x,.2,b.z);b.g.rotation.y=s*Math.PI/2;b.said=0}
+function spawnBeggar(b,first){const s=Math.random()<.5?1:-1;b.s=s;b.x=s*8.9;b.z=first?P.z-rnd(15,180):P.z+FZ()*rnd(90,200);b.g.position.set(b.x,.2,b.z);b.g.rotation.y=s*Math.PI/2;b.said=0}
 function makeBeggars(){for(const b of BEG){scene.remove(b.g);scene.remove(b.g.userData.cup)}BEG.length=0;for(let k=0;k<5;k++){const g=makeBeggar();scene.add(g);scene.add(g.userData.cup);const b={g};spawnBeggar(b,true);BEG.push(b)}}
-function updBeggars(dt){for(const b of BEG){if(b.z>P.z+40)spawnBeggar(b,false);b.g.visible=b.g.userData.cup.visible=!W.onBridge(b.z);const near=Math.abs(b.z-P.z)<60;if(near)updBeggar(b.g,dt);
+function updBeggars(dt){for(const b of BEG){if((b.z-P.z)*FZ()<-40||(b.z-P.z)*FZ()>260)spawnBeggar(b,false);b.g.visible=b.g.userData.cup.visible=!W.noPed(b.z);const near=Math.abs(b.z-P.z)<60;if(near)updBeggar(b.g,dt);
   if(!b.said&&Math.abs(b.z-P.z)<6&&P.v<2&&P.x>4&&b.s===1&&state==='drive'){b.said=1;shout('الشحات: "'+pick(['حسنة قليلة تمنع بلاوي كتيرة يا باشا','ربنا يخليلك عربيتك','الله يسهّلك يا أسطى'])+'"')}}}
 
 /* ---------- الملفات (الطريق بيلف) والطلعات ---------- */

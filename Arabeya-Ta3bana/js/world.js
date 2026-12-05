@@ -129,6 +129,11 @@ const G = { box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(
 export const W = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], bridges: [], radars: [], lights: [], nextLight: 6, nextBridge: ri(14, 22) };
 // طلعة الكوبري: موجب قبل البداية، سالب قبل النهاية
 W.onBridge = z => W.bridges.some(b => z < b.z0 + 2 && z > b.z1 - 2);
+// نوع الشارع: مدينة أو طريق سريع (بالتبادل) — بيتحفظ عشان لو رجعت بيوتيرن تلاقي نفس النوع
+W.kind = new Map(); W.uturns = [];
+W.zoneOf = i => { const k = ((i % 34) + 34) % 34; return i > 8 && k >= 24 ? 'hw' : 'city' };
+W.isHW = z => W.zoneOf(Math.floor(-z / SEG)) === 'hw';
+W.noPed = z => W.onBridge(z) || W.isHW(z);
 W.bridgeAt = pz => { for (const b of W.bridges) { const a = pz - b.z0, e = pz - b.z1; if (a > -5 && a < 130) return .0009; if (e > 0 && e < 130 && pz < b.z0) return -.0009 } return 0 };
 const jersey = (() => { const s = new THREE.Shape(); s.moveTo(-.3, 0); s.lineTo(-.28, .25); s.lineTo(-.08, .45); s.lineTo(-.08, .82); s.lineTo(.08, .82); s.lineTo(.08, .45); s.lineTo(.28, .25); s.lineTo(.3, 0); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: SEG, bevelEnabled: false }); g.translate(0, 0, -SEG / 2); return g })();
 const AD = ['كوبري ٦ أكتوبر', 'المحور', 'الطريق الدائري', 'رمسيس', 'التحرير', 'مدينة نصر'];
@@ -187,6 +192,7 @@ function buildBuilding(B, s, cz, w, i, type) {
     // يافطة
     const nm = pick(SHOP[type].names); const sg = new THREE.Mesh(G.plane, signMat(nm, SHOP[type].bg, SHOP[type].fg)); sg.scale.set(opw + .4, 1.0, 1); sg.position.set(X - s * .22, 4.15, cz); sg.rotation.y = -s * Math.PI / 2; B.extra.push(sg);
     B.add(G.box, mats.dark(), X - s * .12, 4.15, cz, 0, .15, 1.1, opw + .55);
+    B.add(mbox(3.4, .06, opw + .6, 3), mats.asphalt(), X - s * 1.65, .2, cz); // مدخل الورشة من غير رصيف
     W.shops.push({ type, z: cz, name: nm, seg: i, bay: { x: s * (10.5 + D * .52), D, bw: opw } });
   } else {
     B.add(mbox(d, h, w), wm, s * (10.5 + d / 2), h / 2, cz, 0, 1, 1, 1, 0, 0, WT);
@@ -282,17 +288,22 @@ function buildOverpass(B, zc) {
 }
 function buildSeg(i) {
   const B = new Batch(), z0 = -i * SEG, zc = z0 - SEG / 2;
-  const isBridge = i >= W.nextBridge && i < W.nextBridge + 3;
-  if (i === W.nextBridge) W.bridges.push({ z0, z1: z0 - 3 * SEG });
-  if (i === W.nextBridge + 2) W.nextBridge = i + ri(16, 26);
+  let kd = W.kind.get(i);
+  if (!kd) { const br = i >= W.nextBridge && i < W.nextBridge + 3; kd = { br, hw: !br && W.zoneOf(i) === 'hw', ut: i > 2 && i % 6 === 3, fresh: 1 }; W.kind.set(i, kd);
+    if (i === W.nextBridge) W.bridges.push({ z0, z1: z0 - 3 * SEG }); if (i === W.nextBridge + 2) W.nextBridge = i + ri(16, 26) } else kd.fresh = 0;
+  const isBridge = kd.br, isHW = kd.hw;
   // الأسفلت والرصيف والجزيرة
   const road = mbox(14.4, .1, SEG, 4); B.add(road, mats.asphalt(), 0, -.05, zc);
-  B.add(mbox(.8, .24, SEG, 1.2), mats.median(), 0, .12, zc); B.add(G.box, mats.medTop(), 0, .245, zc, 0, .7, .01, SEG);
+  if (kd.ut && !isBridge) { const gap = 14, part = (SEG - gap) / 2; for (const k of [-1, 1]) { const pz = zc + k * (gap / 2 + part / 2); B.add(mbox(.8, .24, part, 1.2), mats.median(), 0, .12, pz); B.add(G.box, mats.medTop(), 0, .245, pz, 0, .7, .01, part) }
+    if (!W.uturns.some(u => u.seg === i)) W.uturns.push({ z: zc, half: gap / 2 - 1.2, seg: i });
+    const us = new THREE.Mesh(G.plane, signMat('يوتيرن ↩', '#1d4fa0', '#ffffff')); us.scale.set(1.6, .5, 1); us.position.set(.5, 1.6, zc + gap / 2 + 1); B.extra.push(us); B.add(G.cyl, mats.pole(), .5, .7, zc + gap / 2 + .95, 0, .06, 1.4, .06) }
+  else { B.add(mbox(.8, .24, SEG, 1.2), mats.median(), 0, .12, zc); B.add(G.box, mats.medTop(), 0, .245, zc, 0, .7, .01, SEG) }
   for (const x of [-3.7, 3.7]) { const l = new THREE.PlaneGeometry(.16, SEG); const uv = l.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * SEG / 6); B.add(l, mats.line(), x, .012, zc, 0, 1, 1, 1, -Math.PI / 2) }
-  if (!isBridge && i >= W.nextLight) { W.nextLight = i + ri(9, 15); trafficLight(B, grpExtra => 0, z0 - 6, i) }
+  if (!isBridge && !isHW && kd.fresh && i >= W.nextLight) { W.nextLight = i + ri(9, 15); trafficLight(B, grpExtra => 0, z0 - 6, i) }
   if (isBridge) buildBridgeSeg(i, B, z0, zc);
+  else if (isHW) buildHighwaySeg(i, B, z0, zc);
   else if (i > 2 && Math.random() < .18) buildOverpass(B, zc);
-  for (const s of (isBridge ? [] : [1, -1])) {
+  for (const s of (isBridge || isHW ? [] : [1, -1])) {
     B.add(mbox(.28, .22, SEG, 1.2), mats.curb(), s * 7.34, .11, zc);
     B.add(mbox(2.9, .2, SEG, 1.6), mats.pave(), s * 8.95, .1, zc);
     // عواميد نور وسلوك كهربا
@@ -308,7 +319,7 @@ function buildSeg(i) {
     let zz = z0;
     while (zz > z0 - SEG + 3) {
       let w = Math.min(rnd(8, 13), zz - (z0 - SEG)); const dist = -(zz - w / 2); let type = null;
-      if (s === 1 && i >= 0) type = chooseShop(dist);
+      if (s === 1 && i >= 0 && kd.fresh) type = chooseShop(dist);
       if (type && type !== 'fuel' && w < 8.5) { w = Math.min(9.5, zz - (z0 - SEG)); if (w < 8.5) type = null }
       const cz = zz - w / 2; zz -= w;
       if (type) W.lastShop[type] = dist;
@@ -319,15 +330,31 @@ function buildSeg(i) {
     if (s === 1 && Math.random() < .3) { const kz = zc + rnd(-12, 12); B.add(mbox(1.5, 2.1, 1.8, 1), mats.kiosk(), 8.9, 1.15, kz); B.add(mbox(1.9, .06, 2.2, 1.5), mats.iron(), 8.6, 2.25, kz, 0, 1, 1, 1, 0, -.15);
       const ks = new THREE.Mesh(G.plane, signMat('كشك', '#ffc928', '#25170c')); ks.scale.set(.9, .35, 1); ks.position.set(8.12, 1.85, kz - .2); ks.rotation.y = -Math.PI / 2; B.extra.push(ks) }
   }
-  if (i >= 0 && Math.random() < .4) { const bz = zc + rnd(-15, 15); B.add(G.box, mats.median(), 3.85, .06, bz, 0, 6.3, .12, .7); W.bumps.push({ z: bz, seg: i }) }
+  if (i >= 0 && !isHW && Math.random() < .4) { const bz = zc + rnd(-15, 15); B.add(G.box, mats.median(), 3.85, .06, bz, 0, 6.3, .12, .7); W.bumps.push({ z: bz, seg: i }) }
   for (let k = 0; k < 3; k++) B.add(G.plane, stainMat(), pick([-5.15, -2.2, 2.2, 5.15]), .014, zc + rnd(-19, 19), 0, rnd(1, 1.8), rnd(2, 4), 1, -Math.PI / 2, rnd(0, 3));
   if (i >= 0) for (let k = 0; k < ri(0, 2); k++) { const hx = rnd(1.4, 6.2), hz = zc + rnd(-18, 18); B.add(G.cyl, mats.dark(), hx, .006, hz, 0, rnd(.9, 1.3), .012, rnd(.7, 1)); W.holes.push({ x: hx, z: hz, seg: i }) }
   const grp = B.build(QUALITY >= 1);
   // عربيات راكنة في الناحية التانية (وشها في اتجاه السير بتاعها)
-  for (let k = 0; k < (isBridge ? 0 : ri(0, 2)); k++) { const src = buildVehicle(pick(['fiat', 'lada', 'peugeot'])), u = src.userData, c = flatten(src); c.position.set(-6.95, 0, zc + rnd(-16, 16)); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x: -6.95, z: c.position.z, L: u.L, W: u.W, seg: i }) }
+  for (let k = 0; k < (isBridge || isHW ? 0 : ri(0, 2)); k++) { const src = buildVehicle(pick(['fiat', 'lada', 'peugeot'])), u = src.userData, c = flatten(src); c.position.set(-6.95, 0, zc + rnd(-16, 16)); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x: -6.95, z: c.position.z, L: u.L, W: u.W, seg: i }) }
   scene.add(grp); return grp;
 }
+// طريق سريع: سور حديد، نخل، يفط إعلانات، أرض رملي، ومدينة بعيدة
+function buildHighwaySeg(i, B, z0, zc) {
+  for (const s of [1, -1]) {
+    B.add(mbox(.3, .25, SEG, 1.2), mats.curb(), s * 7.35, .12, zc);
+    B.add(mbox(40, .1, SEG, 6), std('sand', { color: 0xcdb48a, roughness: 1 }), s * 27.5, -.04, zc);
+    for (let k = 0; k < 5; k++) B.add(G.box, mats.pole(), s * 7.9, .45, z0 - 4 - k * 8, 0, .12, .9, .12);
+    B.add(G.box, std('guard', { color: 0xb8bcbf, metalness: .7, roughness: .35 }), s * 7.85, .8, zc, 0, .06, .3, SEG);
+    for (const lz of [z0 - 12, z0 - 32]) { B.add(G.cyl, mats.pole(), s * 8.6, 4.5, lz, 0, .16, 9, .16); B.add(G.box, mats.pole(), s * 7.6, 8.9, lz, 0, 2.1, .1, .1); B.add(G.box, mats.lamp(), s * 6.7, 8.82, lz, 0, .6, .14, .32) }
+    if (Math.random() < .7) { const tz = zc + rnd(-15, 15), tx = s * rnd(10, 13); B.add(G.cyl, mats.trunk(), tx, 3, tz, 0, .3, 6, .3); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; B.add(G.box, mats.leaf(), tx + Math.cos(a) * 1.1, 6.1, tz + Math.sin(a) * 1.1, a, 2.4, .08, .5, 0, -.45) } }
+    for (let k = 0; k < 3; k++) { const h = rnd(10, 30), bw = rnd(10, 18); B.add(mbox(bw, h, bw, 6), wallMat(), s * rnd(45, 80), h / 2, zc + rnd(-15, 15), 0, 1, 1, 1, 0, 0, pick(WALLS)) }
+    if (s === 1 && Math.random() < .4) { const bz = zc + rnd(-10, 10); B.add(G.cyl, mats.pole(), 12, 3.5, bz, 0, .3, 7, .3);
+      const ad = new THREE.Mesh(G.plane, signMat(pick(['شاي العروسة', 'زيت الشمس', 'كبدة البرنس', 'موبايلات النور', 'مدرسة الفتح للسواقة', 'بلح زغلول']), pick(['#d7263d', '#1d4fa0', '#2f8f4e', '#e8a21a']), '#ffffff')); ad.scale.set(7, 2.6, 1); ad.position.set(11.8, 8, bz); ad.rotation.y = -Math.PI / 2 + .35; B.extra.push(ad) }
+  }
+  if (i % 10 === 0) speedSign(B, z0 - 3);
+}
 function buildStation(B, s, cz, w, i) {
+  B.add(mbox(3.4, .06, w - .6, 3), mats.asphalt(), s * 8.85, .2, cz); // مدخل من غير رصيف
   B.add(mbox(11, .06, w, 3), mats.slab(), s * 16, .03, cz);
   const cw = Math.min(9, w - 1); B.add(G.box, mats.station(), s * 16, 4.6, cz, 0, 7, .35, cw); B.add(G.box, mats.stationR(), s * 16, 4.6, cz - cw / 2, 0, 7.04, .4, .1);
   for (const [px, pz] of [[13.5, -3], [18.5, -3], [13.5, 3], [18.5, 3]]) B.add(G.box, mats.station(), s * px, 2.2, cz + pz * Math.min(1, (w - 1) / 9), 0, .3, 4.4, .3);
@@ -337,11 +364,12 @@ function buildStation(B, s, cz, w, i) {
   W.shops.push({ type: 'fuel', z: cz, name: 'بنزينة', seg: i });
 }
 export function ensureSegments(pz) {
-  const ci = Math.floor(-pz / SEG);
-  while (W.genNext <= ci + AHEAD) { W.segs.set(W.genNext, buildSeg(W.genNext)); W.genNext++ }
-  for (const [i, g] of W.segs) if (i < ci - 2 && W.keepSeg !== i) { scene.remove(g); dispose(g); W.segs.delete(i) }
-  const m = ci - 2; W.shops = W.shops.filter(s => s.seg >= m || s.seg === W.keepSeg); W.bumps = W.bumps.filter(s => s.seg >= m); W.holes = W.holes.filter(s => s.seg >= m); W.solids = W.solids.filter(s => s.seg >= m); W.lights = W.lights.filter(s => s.seg >= m);
+  const ci = Math.floor(-pz / SEG), back = W.back ? AHEAD : 3, fwd = W.back ? 3 : AHEAD;
+  while (W.genNext <= ci + fwd) { W.segs.set(W.genNext, buildSeg(W.genNext)); W.genNext++ }
+  for (let i = ci - back; i <= ci + fwd; i++) if (!W.segs.has(i) && i >= -2) W.segs.set(i, buildSeg(i));
+  for (const [i, g] of W.segs) if ((i < ci - back - 1 || i > ci + fwd + 1) && W.keepSeg !== i) { scene.remove(g); dispose(g); W.segs.delete(i) }
+  const live = s => W.segs.has(s.seg) || s.seg === W.keepSeg; W.shops = W.shops.filter(live); W.bumps = W.bumps.filter(live); W.holes = W.holes.filter(live); W.solids = W.solids.filter(live); W.lights = W.lights.filter(live); W.uturns = W.uturns.filter(live);
 }
 function dispose(g) { for (const ch of g.children) { ch.traverse(o => { if ((o.isMesh || o.isLine) && o.geometry && !Object.values(G).includes(o.geometry) && o.geometry !== G.plane) o.geometry.dispose() }) } }
-export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.radars = []; W.lights = []; W.nextLight = 6; W.nextBridge = ri(14, 22) }
+export function resetWorld() { for (const [, g] of W.segs) { scene.remove(g); dispose(g) } W.segs.clear(); W.genNext = -2; W.shops = []; W.bumps = []; W.holes = []; W.lastShop = {}; W.solids = []; W.keepSeg = null; W.bridges = []; W.radars = []; W.lights = []; W.nextLight = 6; W.kind = new Map(); W.uturns = []; W.back = 0; W.nextBridge = ri(14, 22) }
 export function findShop(type, pz) { let b = null; for (const s of W.shops) if (s.type === type && s.z < pz - 6 && (!b || s.z > b.z)) b = s; return b }
