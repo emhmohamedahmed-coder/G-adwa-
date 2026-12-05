@@ -75,3 +75,21 @@ export const sScreech = () => burst(.55, 2600, 8, .35);
 export const sCough = () => { burst(.3, 400, 1.5, .5); tone(45, .3, .35, 'sawtooth', .6) };
 function buildAmbience() { const C = AU.C, n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280; const g = C.createGain(); g.gain.value = .09; n.connect(lp); lp.connect(g); g.connect(AU.master); n.start() }
 export function setMute(m) { AU.muted = m; if (AU.master) AU.master.gain.setTargetAtTime(m ? 0 : .9, AU.C.currentTime, .05); if (m) { hornOff(); sirenOff() } }
+// ===== V2: أصوات الشارع والورشة والبنزينة ومؤثرات كوميدية =====
+const later = (ms, f) => setTimeout(f, ms);
+export const sBoing = () => { tone(180, .35, .35, 'triangle', 2.6); later(90, () => tone(320, .25, .18, 'sine', .6)) };
+export const sSadTrombone = () => [392, 370, 349, 311].forEach((f, i) => later(i * 420, () => { tone(f, i === 3 ? 1.1 : .4, .28, 'sawtooth', i === 3 ? .94 : 1); tone(f / 2, i === 3 ? 1.1 : .4, .12, 'triangle') }));
+export const sFanfare = () => [523, 659, 784, 1047].forEach((f, i) => later(i * 110, () => { tone(f, .28, .22, 'square'); tone(f * 1.5, .2, .06, 'sine') }));
+export const sClank2 = () => { const f = 900 + Math.random() * 1500; tone(f, .18, .2, 'square', .97); tone(f * 1.51, .14, .1, 'sine'); burst(.06, 4000, 3, .25) };
+export const sWrench = () => { for (let i = 0; i < 7; i++) later(i * 45, () => burst(.04, 1800 + Math.random() * 600, 4, .3)) };
+export function sPump(on) { if (!AU.C || AU.muted) return; const C = AU.C, t = C.currentTime;
+  if (on && !AU.pump) { const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 95; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; const g = C.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.12, t, .1);
+    o.connect(lp); lp.connect(g); g.connect(AU.master); o.start(); AU.pump = { o, g }; burst(.08, 2500, 3, .3) }
+  else if (!on && AU.pump) { const p = AU.pump; p.g.gain.setTargetAtTime(0, t, .08); p.o.stop(t + .5); AU.pump = null; tone(1200, .08, .2, 'square'); later(120, () => tone(1500, .1, .2, 'square')) } }
+// همهمة ناس (بتعلى لما تكون جنب زحمة) + زقزقة عصافير من وقت للتاني
+export function setCrowd(level) { if (!AU.C || !AU.ready) return; const C = AU.C;
+  if (!AU.crowd) { const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = .9;
+    const am = C.createGain(); am.gain.value = .5; const lfo = C.createOscillator(); lfo.frequency.value = 3.3; const lg = C.createGain(); lg.gain.value = .35; lfo.connect(lg); lg.connect(am.gain); lfo.start();
+    const g = C.createGain(); g.gain.value = 0; n.connect(bp); bp.connect(am); am.connect(g); g.connect(AU.master); n.start(); AU.crowd = { g, bp } }
+  AU.crowd.g.gain.setTargetAtTime(AU.muted ? 0 : level * .07, C.currentTime, .6); AU.crowd.bp.frequency.setTargetAtTime(600 + Math.random() * 300, C.currentTime, 1);
+  if (!AU.muted && Math.random() < .004) { const f = 2600 + Math.random() * 1200; for (let i = 0; i < 3; i++) later(i * 110, () => tone(f + i * 120, .07, .04, 'sine', 1.3)) } }

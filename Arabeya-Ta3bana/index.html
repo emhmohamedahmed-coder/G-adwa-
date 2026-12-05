@@ -229,9 +229,9 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
     <h1>عربية تعبانة</h1>
     <p class="lead">معاك ٥٬٠٠٠ جنيه وعربية من أيام زمان. اطلع بيها في شوارع مصر، ولما تعطل انزل زُقها. شوف هتمشي كام كيلو قبل ما الفلوس تخلص.</p>
     <div id="cars"></div>
+    <p class="keys"><button id="qBtn" class="qb">الإعدادات</button> <button id="achBtn" class="qb">🏆 الإنجازات</button></p>
     <button id="go" class="big">دوّر العربية</button>
     <p id="best"></p>
-    <p class="keys"><button id="qBtn" class="qb">الإعدادات</button> <button id="achBtn" class="qb">🏆 الإنجازات</button></p>
     <p class="keys">على الكمبيوتر: الأسهم للسواقة · المسافة للزق · H كلاكس · V الكاميرا · Esc إيقاف</p>
   </div>
 </div>
@@ -247,6 +247,49 @@ body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #c
   </div>
 </div>
 
+<style id="v2theme">
+/* ===== V2 UI: زجاج غامق فوق الشارع للعدادات، ويافطات بشريط تاكسي للقوايم ===== */
+:root{--glass:rgba(22,17,12,.66);--glass2:rgba(22,17,12,.82);--gb:rgba(255,236,190,.16);--checker:repeating-linear-gradient(90deg,#111 0 12px,var(--yel) 12px 24px)}
+#hud .sign,#spd.sign,#tgt,#pInfo.sign{background:var(--glass);color:#fff6e0;border:1px solid var(--gb);box-shadow:0 4px 14px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-radius:14px}
+#hud .pill b{color:var(--yel);font-family:Lalezar,Cairo,sans-serif;font-weight:400;font-size:22px;letter-spacing:.5px}
+#hud .pill span,#hud .gauge{color:#f1e3c2}
+#hud .pill.flash{background:var(--yel);color:var(--ink)}#hud .pill.flash b{color:var(--ink)}
+#hud .gauge i,.rpm{border:0;background:rgba(255,255,255,.18);border-radius:6px;height:8px}
+#hud .gauge em{background:linear-gradient(90deg,#3fbf6a,#8fe08a)}#hud .gauge em.lo{background:linear-gradient(90deg,#ff3b4f,#ff8a5c);animation:blink .8s steps(2) infinite}
+@keyframes blink{50%{opacity:.45}}
+#spd.sign{border-radius:18px;min-width:84px}#spd b{color:#fff;font-size:38px;text-shadow:0 2px 0 rgba(0,0,0,.4)}#spd small,#spd span{color:#f1e3c2}
+#tgt{background:linear-gradient(90deg,rgba(255,201,40,.95),rgba(255,170,30,.95));color:var(--ink);border:0;font-weight:800}
+.tst{background:var(--glass2);color:#fff;border:0;border-inline-start:5px solid var(--yel);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.4);font-size:16px}
+.tst.bad{background:rgba(120,18,30,.9);border-color:#ff6b7a}.tst.good{background:rgba(22,90,48,.9);border-color:#7fe39a}
+#pauseB,#camB{background:var(--glass)!important;color:#fff!important;border:1px solid var(--gb)!important;box-shadow:0 4px 12px rgba(0,0,0,.35)!important;backdrop-filter:blur(6px)}
+#pauseB svg,#camB svg{fill:#fff;stroke:#fff}
+#mirrorF{border:3px solid #111;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.45),inset 0 0 0 1px #555}
+#act.sign{background:linear-gradient(180deg,#ffd84d,#ffb81c);border:0;border-bottom:4px solid #b97d00;border-radius:16px;box-shadow:0 6px 16px rgba(0,0,0,.35);font-weight:800}
+/* اليافطات (قوايم وحوار ونهاية) */
+.scr>.sign,#dlg .sign,#pause .sign,#settings .sign,#achP .sign,#rep.sign{position:relative;border:0;border-radius:20px;background:linear-gradient(180deg,#fffaf0,#f6ead0);box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 3px var(--ink);overflow:hidden}
+.scr>.sign::before,#dlg .sign::before,#pause .sign::before,#settings .sign::before,#achP .sign::before{content:"";position:absolute;inset:0 0 auto 0;height:9px;background:var(--checker)}
+.scr>.sign,#dlg .sign,#pause .sign,#settings .sign,#achP .sign{padding-top:22px}
+.big{border:0;border-bottom:5px solid #8e1222;border-radius:16px;background:linear-gradient(180deg,#ef3a50,#c81d33);box-shadow:0 6px 14px rgba(200,29,51,.35);transition:transform .08s}
+.big:active{transform:translateY(3px);border-bottom-width:2px}
+.big.alt{background:linear-gradient(180deg,#fff,#efe3c6);color:var(--ink);border-bottom-color:#b9a77d;box-shadow:0 4px 10px rgba(0,0,0,.15)}
+#dB button{border:0!important;border-radius:14px!important;background:#fff!important;box-shadow:0 2px 0 #d9c9a3,0 0 0 2px var(--ink) inset!important}
+#dB button:active{transform:translateY(2px)}
+#dT{color:var(--red)}
+.car{border:0;border-radius:14px;background:#fff;box-shadow:0 0 0 2px #d8c8a2 inset,0 3px 0 #d8c8a2;transition:transform .1s}
+.car.sel{background:linear-gradient(180deg,#ffe27a,#ffc928);box-shadow:0 0 0 3px var(--ink) inset,0 4px 0 #b97d00;transform:translateY(-2px)}
+.qb{border:0;border-radius:12px;padding:6px 12px;background:#efe3c6;font-weight:800;box-shadow:0 2px 0 #c9b88f}
+.seg button{border-radius:10px!important}
+#over .res{font-family:Lalezar,Cairo,sans-serif;color:var(--red);text-shadow:3px 3px 0 var(--yel)}
+.pedal{border-color:#000;box-shadow:0 6px 14px rgba(0,0,0,.45),inset 0 0 0 3px #555}
+@media (orientation:landscape) and (max-height:520px){
+  .scr{align-items:stretch;justify-content:flex-end;padding:10px}
+  .scr>.sign{width:min(520px,62vw);max-height:100%;padding:18px 16px 12px}
+  .scr h1{font-size:44px}.lead{font-size:13px;margin:4px 0 8px}
+  #cars{display:flex;overflow-x:auto;gap:8px;padding:2px 2px 8px;scroll-snap-type:x mandatory}
+  #cars .car{flex:0 0 160px;scroll-snap-align:start;padding:6px 8px}#cars .car small{display:none}#cars .car b{font-size:19px}#cars .st{font-size:11px;line-height:1.25}.lead{display:none}.scr .keys{margin:4px 0}
+  .big{font-size:26px;padding:8px}
+}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","postprocessing":"https://cdn.jsdelivr.net/npm/postprocessing@6.36.4/build/index.js","n8ao":"https://cdn.jsdelivr.net/npm/n8ao@1.9.4/dist/N8AO.js"}}</script>
 <script type="module" src="js/main.js"></script>
 </body>
