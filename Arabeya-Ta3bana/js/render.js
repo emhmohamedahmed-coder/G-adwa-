@@ -22,7 +22,7 @@ export function setQuality(q) { QUALITY = q; try { localStorage.setItem('ta3bana
 
 export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#cv'), antialias: QUALITY >= 1, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY >= 2 ? 1.75 : QUALITY >= 1 ? 1.35 : 1));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.32;
 renderer.shadowMap.enabled = QUALITY >= 1; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 export const scene = new THREE.Scene();
@@ -31,7 +31,7 @@ export const cam = new THREE.PerspectiveCamera(58, 1, .1, 600);
 // انعكاسات (عشان الطلا والإزاز والكروم يلمعوا)
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-scene.environmentIntensity = .7;
+scene.environmentIntensity = .9;
 
 // سما حقيقية مع شمس العصر والغبار
 const sky = new Sky(); sky.scale.setScalar(4000); scene.add(sky);
@@ -40,7 +40,7 @@ const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 su.sunPosition.value.copy(sunDir);
 scene.fog = new THREE.Fog(0xd9c7a6, 70, 380);
 
-export const hemi = new THREE.HemisphereLight(0xcfe0f5, 0x7a6248, .75); scene.add(hemi);
+export const hemi = new THREE.HemisphereLight(0xdfeaf8, 0x9a8468, 1.15); scene.add(hemi);
 export const sun = new THREE.DirectionalLight(0xffd9a8, 3.6);
 sun.castShadow = true; const SM = QUALITY >= 2 ? 2048 : 1024; sun.shadow.mapSize.set(SM, SM);
 const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220;
@@ -60,16 +60,16 @@ const Grade = { uniforms: { tDiffuse: { value: null }, res: { value: new THREE.V
     c += (c - b) * sharp;                                   // حدة خفيفة
     float l = dot(c, vec3(.299, .587, .114));
     c = mix(vec3(l), c, 1.12);                              // تشبع
-    c = (c - .5) * 1.08 + .5;                               // كونتراست
+    c = (c - .5) * 1.03 + .52;                               // كونتراست
     c *= mix(vec3(.94, .97, 1.05), vec3(1.05, 1.0, .9), smoothstep(.15, .8, l)); // ضل مزرق ونور دافي
-    vec2 q = vUv - .5; c *= 1.0 - dot(q, q) * .55;          // فينييت
+    vec2 q = vUv - .5; c *= 1.0 - dot(q, q) * .25;          // فينييت
     gl_FragColor = vec4(clamp(c, 0., 1.), 1.); }` };
 let composer = null, gradeP = null;
 if (QUALITY >= 1) {
   composer = new EffectComposer(renderer); const rp = new RenderPass(scene, cam); composer.addPass(rp);
   // ظل الزوايا والتلامس (Ambient Occlusion) — بيشيل إحساس المكعبات
   import('n8ao').then(({ N8AOPass }) => { const ao = new N8AOPass(scene, cam, innerWidth, innerHeight);
-    Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: .6, intensity: QUALITY >= 2 ? 2.6 : 2.2, halfRes: QUALITY < 2, color: new THREE.Color(0x1c140c), screenSpaceRadius: false, gammaCorrection: false });
+    Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: .6, intensity: QUALITY >= 2 ? 1.6 : 1.3, halfRes: QUALITY < 2, color: new THREE.Color(0x1c140c), screenSpaceRadius: false, gammaCorrection: false });
     ao.setQualityMode(QUALITY >= 2 ? 'Medium' : 'Performance'); composer.insertPass(ao, 0); composer.removePass(rp); resizeFX() }).catch(e => console.warn('AO off', e));
   if (QUALITY >= 2) composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), .22, .5, .92));
   composer.addPass(new OutputPass()); gradeP = new ShaderPass(Grade); composer.addPass(gradeP);

@@ -429,11 +429,16 @@ function clearPolice(){if(!POLICE)return;scene.remove(POLICE.g);if(POLICE.off)sc
 function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   let top=c.top*(.78+.22*hp('engine'));if(f&&f.drive==='slow')top=Math.min(top,5.2);const z0w=P.z;
   const gas=ctl&&P.engine&&K.gas&&P.fuel>0&&!P.boarding;
-  if(gas)P.v+=c.acc*(.72+.28*hp('engine'))*(1-(P.cargoW||0))*dt*Math.max(.08,1-P.v/top);else P.v-=(P.engine?.55+P.v*.045:1.6+P.v*.07)*dt;
-  if(P.v>top)P.v-=4*dt;
-  if(ctl&&K.brake){P.v-=(f&&f.weakBrake?2.6:11*(.45+.55*hp('brake')))*dt;if(P.v>9&&!P.screech){P.screech=1;sScreech()}}else P.screech=0;
-  if(state==='dialog')P.v-=6*dt;
-  P.v=Math.max(0,P.v);P.thr+=((gas?1:0)-P.thr)*Math.min(1,dt*6);
+  if(P.v>=0){
+    if(gas)P.v+=c.acc*(.72+.28*hp('engine'))*(1-(P.cargoW||0))*dt*Math.max(.08,1-P.v/top);else P.v-=(P.engine?.55+P.v*.045:1.6+P.v*.07)*dt;
+    if(P.v>top)P.v-=4*dt;
+    if(ctl&&K.brake){P.v-=(f&&f.weakBrake?2.6:11*(.45+.55*hp('brake')))*dt;if(P.v>9&&!P.screech){P.screech=1;sScreech()}}else P.screech=0;
+    if(state==='dialog')P.v-=6*dt;
+    P.v=Math.max(0,P.v);
+    // الرجوع لورا: لما العربية تقف وانت لسه دايس فرامل.. بترجع
+    if(ctl&&K.brake&&P.engine&&P.v<.05){P.revHold=(P.revHold||0)+dt;if(P.revHold>.45){P.v=-.02;if(!P.revSaid){P.revSaid=1;shout('🔙 رجوع لورا.. سيب الفرامل عشان تقف، ودوس بنزين عشان تمشي لقدام')}}}else if(!K.brake)P.revHold=0}
+  else{if(ctl&&K.brake&&P.engine)P.v=Math.max(-4.5,P.v-3*dt);else if(gas)P.v=Math.min(0,P.v+9*dt);else P.v=Math.min(0,P.v+2*dt);if(state==='dialog')P.v=Math.min(0,P.v+6*dt);
+    if(P.v<-1&&Math.random()<dt*2.2)tone2(1900,.12,.04)}P.thr+=((gas?1:0)-P.thr)*Math.min(1,dt*6);
   const st=ctl||state==='stalled'?clamp(steerAnalog()+(K.right?1:0)-(K.left?1:0),-1,1):0;P.steer=st;
   // دركسيون حقيقي: العربية بتلف طول ما انت لافف (تقدر تعمل يوتيرن)، ولو سبت الدركسيون بتتعدل لوحدها مع الشارع
   const yaw=-st*P.v/(2.6+P.v*P.v*.15)*(1+.35*clamp(1-P.v/5,0,1))+(f&&f.id==='tire'&&P.v>1?-.05:0);P.h+=yaw*dt;
@@ -471,7 +476,7 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   if(state==='stalled'&&P.v<.15){state='dialog';P.v=0;afterStop()}
   if(state==='drive'&&P.target&&P.z<P.target.z-14){const n=findShop(P.target.type);P.hinted=0;P.target=n||null}}
 function updRpm(dt){const c=P.car;let tgt=0;
-  if(P.engine){if(P.v<.4)tgt=c.idle+P.thr*1900;
+  if(P.engine){if(P.v<-.05)tgt=c.idle+(-P.v)*420;else if(P.v<.4)tgt=c.idle+P.thr*1900;
     else{let g=1;while(g<4&&P.v>GEARS[g])g++;P.gear=g;const lo=GEARS[g-1],hi=g===4?c.top:GEARS[g];tgt=1300+clamp((P.v-lo)/(hi-lo),0,1)*(c.redline-1800)+P.thr*300}}
   const rate=tgt<P.rpm-600?12:4;P.rpm+=(tgt-P.rpm)*Math.min(1,dt*rate)}
 
@@ -489,7 +494,7 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
   else if(S.cam==='in'){inside=true}
   else if(S.cam==='far'){const s=Math.sin(P.h),c=Math.cos(P.h);cp.set(P.x+s*back*1.7,up*2.3,P.z+c*back*1.7);lk.set(P.x-s*6,.6,P.z-c*6)}
   else if(S.cam==='cine'){const s=Math.sin(P.h),c=Math.cos(P.h),sw=Math.sin(T*.15)*.8;cp.set(P.x+s*4.2+c*(2.6+sw),.75,P.z+c*4.2-s*(2.6+sw));lk.set(P.x-s*3,.9,P.z-c*3);k=2.5}
-  else{const s=Math.sin(P.h),c=Math.cos(P.h),dyn=Math.min(1.6,P.v*.06);cp.set(P.x+s*(back+dyn),up+dyn*.2,P.z+c*(back+dyn));lk.set(P.x-s*9,1.1,P.z-c*9)}
+  else{const s=Math.sin(P.h),c=Math.cos(P.h),dyn=Math.min(1.6,Math.max(0,P.v)*.06);cp.set(P.x+s*(back+dyn),up+dyn*.2,P.z+c*(back+dyn));lk.set(P.x-s*9,1.1,P.z-c*9)}
   const ck=P.mesh.cockpit;if(ck)ck.visible=inside;if(P.mesh.glassMat)P.mesh.glassMat.opacity=inside?.12:.62;
   if(inside){// كاميرا جوّه العربية: من عين السواق
     const e=P.mesh.body.localToWorld(P.mesh.eye.clone());cam.position.copy(e);const s=Math.sin(P.h),c=Math.cos(P.h),look=P.steer*.18;
@@ -540,7 +545,7 @@ function hud(){
   $('#hMoney').textContent=fmt(Math.max(0,P.money));$('#hKm').textContent=fmt2(P.dist/1000);
   const fu=P.fuel/P.car.tank,fe=$('#hFuel');fe.style.width=(fu*100)+'%';fe.classList.toggle('lo',fu<.15);
   const te=$('#hTemp'),tp=(P.temp-25)/75;te.style.width=(tp*100)+'%';te.classList.toggle('lo',tp>.75);
-  if(P.mesh.tailMat)P.mesh.tailMat.emissiveIntensity=K.brake&&state==='drive'?3.2:.5;$('#hSpd').textContent=fmt(Math.abs(P.v)*3.6);$('#hGear').textContent=P.engine?(P.v<.4?'N':'سرعة '+fmt(P.gear)):'طافية';$('#hRpm').style.width=clamp(P.rpm/P.car.redline,0,1)*100+'%';
+  if(P.mesh.tailMat)P.mesh.tailMat.emissiveIntensity=K.brake&&state==='drive'?3.2:.5;$('#hSpd').textContent=fmt(Math.abs(P.v)*3.6);$('#hGear').textContent=P.engine?(P.v<-.05?'R رجوع':P.v<.4?'N':'سرعة '+fmt(P.gear)):'طافية';$('#hRpm').style.width=clamp(P.rpm/P.car.redline,0,1)*100+'%';
   const tg=$('#tgt');if(P.target&&state==='drive'){tg.hidden=false;tg.textContent=`رايح ${SHOP[P.target.type].n} · ${fmt(Math.max(0,P.z-P.target.z))} م`}else if(P.mission&&state==='drive'){tg.hidden=false;tg.textContent=`${P.mission.cargo?'📦':'🙋'} ${P.mission.place} · ${fmt(Math.max(0,P.z-P.mission.dest))} م · ${fmt(P.mission.reward)} ج`}else tg.hidden=true;
   let a=null;
   if(state==='drive'){
