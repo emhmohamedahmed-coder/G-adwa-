@@ -62,12 +62,39 @@ function toolTex() { const c = document.createElement('canvas'); c.width = 256; 
   const cols = ['#9aa0a6', '#c0392b', '#2a62a8', '#e0b030', '#7a7a7a', '#bbbbbb']; for (let i = 0; i < 26; i++) { x.fillStyle = pick(cols); x.fillRect(8 + i * 9.5, 14 + Math.random() * 20, 4, rnd(30, 80)) }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }
 const signCache = {};
+// لوجو لكل محل (مرسوم بالكود)
+const LOGO_BY_WORD = [['كاوتش', 'tire'], ['بنشر', 'tire'], ['ميكانيكي', 'wrench'], ['ورشة', 'wrench'], ['صيانة', 'wrench'], ['كهرب', 'bolt'], ['بطاريات', 'bolt'], ['سمكر', 'hammer'], ['لحام', 'hammer'], ['بنزين', 'pump'],
+  ['سوبر', 'cart'], ['كشري', 'bowl'], ['فول', 'bowl'], ['حلاق', 'scissors'], ['موبايل', 'phone'], ['صيدلية', 'cross'], ['عصير', 'glass'], ['مكوجي', 'iron'], ['أدوات', 'pot'], ['حلواني', 'cake'], ['مخبز', 'bread'], ['كشك', 'cart']];
+function drawLogo(x, kind, cx, cy, r, fg, bg) {
+  x.save(); x.fillStyle = fg; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.fillStyle = bg; x.strokeStyle = bg; x.lineWidth = r * .14; x.lineCap = 'round'; x.lineJoin = 'round'; x.translate(cx, cy); const s = r * .62;
+  const P = (pts, close = true, fill = true) => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0] * s, p[1] * s) : x.moveTo(p[0] * s, p[1] * s)); if (close) x.closePath(); fill ? x.fill() : x.stroke() };
+  switch (kind) {
+    case 'tire': x.beginPath(); x.arc(0, 0, s, 0, 7); x.lineWidth = r * .26; x.stroke(); for (let i = 0; i < 8; i++) { x.save(); x.rotate(i * Math.PI / 4); x.fillRect(-s * .1, -s * 1.08, s * .2, s * .25); x.restore() } x.beginPath(); x.arc(0, 0, s * .28, 0, 7); x.fill(); break;
+    case 'wrench': x.rotate(-.8); x.fillRect(-s * .14, -s * .55, s * .28, s * 1.4); x.beginPath(); x.arc(0, -s * .7, s * .38, 0, 7); x.fill(); x.fillStyle = fg; x.fillRect(-s * .12, -s * 1.1, s * .24, s * .4); break;
+    case 'bolt': P([[.15, -1], [-.55, .1], [-.05, .1], [-.2, 1], [.55, -.15], [.05, -.15]]); break;
+    case 'hammer': x.rotate(-.6); x.fillRect(-s * .1, -s * .3, s * .2, s * 1.25); x.fillRect(-s * .6, -s * .7, s * 1.1, s * .4); break;
+    case 'pump': x.fillRect(-s * .6, -s * .8, s * .8, s * 1.6); x.fillStyle = fg; x.fillRect(-s * .48, -s * .65, s * .56, s * .4); x.fillStyle = bg; P([[.2, -.4], [.6, -.2], [.6, .6]], false, false); break;
+    case 'cart': P([[-.9, -.6], [-.6, -.6], [-.35, .35], [.7, .35], [.85, -.35], [-.5, -.35]], false, false); x.beginPath(); x.arc(-.25 * s, .65 * s, s * .14, 0, 7); x.arc(.55 * s, .65 * s, s * .14, 0, 7); x.fill(); break;
+    case 'bowl': x.beginPath(); x.arc(0, -s * .05, s * .85, 0, Math.PI); x.fill(); x.fillRect(-s * .35, s * .75, s * .7, s * .15); for (const dx of [-.3, 0, .3]) { x.beginPath(); x.moveTo(dx * s, -s * .3); x.quadraticCurveTo((dx + .15) * s, -s * .6, dx * s, -s * .9); x.stroke() } break;
+    case 'scissors': for (const a of [-.45, .45]) { x.save(); x.rotate(a); x.fillRect(-s * .07, -s, s * .14, s * 1.15); x.restore() } x.lineWidth = r * .12; for (const dx of [-.4, .4]) { x.beginPath(); x.arc(dx * s, s * .55, s * .26, 0, 7); x.stroke() } break;
+    case 'phone': x.fillRect(-s * .45, -s * .9, s * .9, s * 1.8); x.fillStyle = fg; x.fillRect(-s * .32, -s * .7, s * .64, s * 1.2); x.beginPath(); x.arc(0, s * .7, s * .1, 0, 7); x.fill(); break;
+    case 'cross': x.fillRect(-s * .28, -s * .85, s * .56, s * 1.7); x.fillRect(-s * .85, -s * .28, s * 1.7, s * .56); break;
+    case 'glass': P([[-.55, -.8], [.55, -.8], [.38, .85], [-.38, .85]]); x.fillStyle = fg; x.fillRect(-s * .4, -s * .7, s * .8, s * .3); break;
+    case 'iron': P([[-.9, .45], [.9, .45], [.7, -.15], [-.3, -.15]]); x.fillRect(-s * .3, -s * .6, s * .9, s * .18); break;
+    case 'pot': x.fillRect(-s * .7, -s * .3, s * 1.4, s * .95); x.fillRect(-s * 1, -s * .4, s * 2, s * .14); x.fillRect(-s * .15, -s * .7, s * .3, s * .3); break;
+    case 'cake': x.fillRect(-s * .8, 0, s * 1.6, s * .75); x.fillRect(-s * .55, -s * .5, s * 1.1, s * .5); x.fillRect(-s * .06, -s * .95, s * .12, s * .45); break;
+    case 'bread': x.beginPath(); x.ellipse(0, 0, s * .95, s * .55, 0, 0, 7); x.fill(); x.strokeStyle = fg; for (const dx of [-.4, 0, .4]) { x.beginPath(); x.moveTo((dx - .1) * s, -s * .3); x.lineTo((dx + .1) * s, s * .3); x.stroke() } break;
+    default: x.font = `${r}px Lalezar`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', 0, 0);
+  }
+  x.restore() }
 function signMat(text, bg, fg) { const k = text + bg + fg; if (signCache[k]) return signCache[k];
+  const lk = (LOGO_BY_WORD.find(([w]) => text.includes(w)) || [0, 'star'])[1];
   const c = document.createElement('canvas'); c.width = 768; c.height = 160; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 160); g.addColorStop(0, bg); g.addColorStop(1, shade(bg, -.18)); x.fillStyle = g; x.fillRect(0, 0, 768, 160);
   x.strokeStyle = fg; x.lineWidth = 8; x.strokeRect(12, 12, 744, 136); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; let s = 88;
-  do { x.font = `${s}px Lalezar, Cairo, sans-serif`; s -= 4 } while (x.measureText(text).width > 680 && s > 28);
-  x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowOffsetY = 3; x.fillText(text, 384, 88); x.shadowColor = 'transparent';
+  do { x.font = `${s}px Lalezar, Cairo, sans-serif`; s -= 4 } while (x.measureText(text).width > 560 && s > 28);
+  x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowOffsetY = 3; x.fillText(text, 430, 88); x.shadowColor = 'transparent';
+  drawLogo(x, lk, 92, 80, 54, fg, bg);
   for (let i = 0; i < 70; i++) { x.fillStyle = `rgba(60,40,20,${Math.random() * .15})`; x.fillRect(Math.random() * 768, Math.random() * 160, rnd(4, 40), rnd(1, 3)) }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return signCache[k] = new THREE.MeshStandardMaterial({ map: t, roughness: .55, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .08 }) }

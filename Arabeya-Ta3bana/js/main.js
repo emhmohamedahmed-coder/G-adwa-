@@ -1,9 +1,9 @@
 // ================= اللعبة: السواقة والأعطال والورش والزحمة =================
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, cam, draw, sunFollow, isTouch, QUALITY, setQuality, loadTexturesReady } from './render.js';
+import { scene, cam, draw, sunFollow, isTouch, QUALITY, setQuality, loadTexturesReady, renderer } from './render.js';
 import { W, ensureSegments as ensureSeg, resetWorld, findShop as findShopW } from './world.js';
-import { buildVehicle, CAR_COLORS, flatten } from './cars.js';
+import { buildVehicle, CAR_COLORS, flatten, addCockpit, MAT } from './cars.js';
 import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT } from './people.js';
 import { AU, audioInit, engineSound, starterSound, hornOn, hornOff, farHorn, sirenOn, sirenOff, oneShot, sCrash, sThud, sBump, sClank, sWeld, sCash, sScreech, sCough, setMute } from './audio.js';
 import { START_MONEY, FUEL_PRICE, SEG, AHEAD, SHARE_URL, HIT_ARREST_KMH, CARS, SHOP, FAULTS, L_HELP, L_HONK, L_CRASH, L_FAHL, L_OK, L_MECH } from './config.js';
@@ -106,7 +106,8 @@ const GEARS=[0,4.2,8.5,13.5,99];
 
 function newPlayer(ci){
   if(P&&P.mesh)scene.remove(P.mesh.g);const c=CARS[ci];
-  const mesh=carInfo(buildVehicle(c.type,c.paint,{worn:.7,seed:2}),true);
+  const vg=buildVehicle(c.type,c.paint,{worn:.7,seed:2});const mesh=carInfo(vg,true);addCockpit(vg,c.type);Object.assign(mesh,{eye:vg.userData.eye,cockpit:vg.userData.cockpit,cwheel:vg.userData.cockpitWheel,needles:vg.userData.needles,mirrorGlass:vg.userData.mirrorGlass,beads:vg.userData.beads});
+  mesh.body.children.forEach(o=>{if(o.isMesh&&o.material===MAT.glass()){o.material=o.material.clone();mesh.glassMat=o.material}});if(mesh.mirrorGlass){mesh.mirrorGlass.material.map=mirrorRT.texture;mesh.mirrorGlass.material.color.set(0xffffff);mesh.mirrorGlass.material.needsUpdate=true}
   P={car:c,ci,mesh,x:6.25,z:-4,h:0,v:0,fuel:rnd(5,8),temp:25,money:START_MONEY,dist:0,engine:true,fault:null,spare:true,recur:null,target:null,
      nextFault:0,crashCd:0,bounce:0,bv:0,lastZ:-4,lastZ0:-4,towed:0,rpm:0,thr:0,gear:1,
      stats:{faults:0,pushes:0,tows:0,spent:0,crashes:0,hits:0,repairs:0},push:null};
@@ -307,7 +308,7 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
   if(ctl&&K.brake){P.v-=(f&&f.weakBrake?2.6:11)*dt;if(P.v>9&&!P.screech){P.screech=1;sScreech()}}else P.screech=0;
   if(state==='dialog')P.v-=6*dt;
   P.v=Math.max(0,P.v);P.thr+=((gas?1:0)-P.thr)*Math.min(1,dt*6);
-  const st=ctl||state==='stalled'?(K.right?1:0)-(K.left?1:0):0;
+  const st=ctl||state==='stalled'?clamp(steerAnalog()+(K.right?1:0)-(K.left?1:0),-1,1):0;P.steer=st;
   const ht=-st*.32*Math.min(1,P.v/3)+(f&&f.id==='tire'?-.03:0);P.h+=(ht-P.h)*Math.min(1,dt*5);
   P.x-=Math.sin(P.h)*P.v*dt;P.z-=Math.cos(P.h)*P.v*dt;
   if(P.x>6.5){P.x=6.5;if(P.v>3){P.v*=.97;if(Math.random()<.02)shout('حاسب الرصيف!')}}
@@ -338,7 +339,7 @@ function updRpm(dt){const c=P.car;let tgt=0;
 
 /* ---------- الكاميرا والمؤثرات ---------- */
 const cp=new THREE.Vector3(),lk=new THREE.Vector3(),lkS=new THREE.Vector3(0,1,-10);
-function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.2:3.2;let k=4.5;
+function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.2:3.2;let k=4.5;inside=false;
   if(state==='menu'){const a=T*.22;cp.set(P.x+Math.sin(a)*7.5-1.5,2.4,P.z+Math.cos(a)*7.5);lk.set(P.x,.9,P.z);k=1.5}
   else if(state==='arrest'&&POLICE){cp.set(P.x-7,3.2,P.z+9);lk.set(P.x,1,P.z+3)}
   else if(R&&R.inBay&&R.shop){const s=R.shop,b=s.bay;
@@ -347,7 +348,20 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
     else{cp.set(5,2.6,s.z+6);lk.set(b.x,.8,s.z)}k=3}
   else if(state==='repair'&&R&&R.o){const p=R.o.mode==='rear'?carPt(-2.5,P.L/2+3):R.o.mode==='wheel'?carPt(3.8,-P.L*.3+2.5):carPt(-2.2,-P.L/2-3.4);cp.set(p[0],2.3,p[1]);lk.set(R.look[0],.8,R.look[1]);k=3}
   else if(state==='push'||P.push||state==='dialog'&&P.v<.5){cp.set(P.x-5.6,port?5:4.3,P.z+(port?10:8));lk.set(P.x,.8,P.z-2)}
+  else if(S.cam==='in'){inside=true}
   else{const s=Math.sin(P.h),c=Math.cos(P.h);cp.set(P.x+s*back,up,P.z+c*back);lk.set(P.x-s*9,1.1,P.z-c*9)}
+  const ck=P.mesh.cockpit;if(ck)ck.visible=inside;if(P.mesh.glassMat)P.mesh.glassMat.opacity=inside?.12:.62;
+  if(inside){// كاميرا جوّه العربية: من عين السواق
+    const e=P.mesh.body.localToWorld(P.mesh.eye.clone());cam.position.copy(e);const s=Math.sin(P.h),c=Math.cos(P.h),look=P.steer*.18;
+    lk.set(e.x-Math.sin(P.h+look)*10,e.y-.15,e.z-Math.cos(P.h+look)*10);lkS.copy(lk);cam.near=.05;
+    if(shake>0){shake=Math.max(0,shake-dt*1.6);cam.position.y+=rnd(-1,1)*shake*.06}
+    cam.lookAt(lkS);
+    // الدركسيون والعدادات والمسبحة
+    if(P.mesh.cwheel)P.mesh.cwheel.rotation.z=-P.steer*2.2;
+    if(P.mesh.needles){P.mesh.needles[0].rotation.z=-(Math.PI*.75+clamp(P.v*3.6/160,0,1)*Math.PI*1.5)+Math.PI/2;P.mesh.needles[1].rotation.z=-(Math.PI*.75+clamp(P.rpm/6000,0,1)*Math.PI*1.5)+Math.PI/2}
+    if(P.mesh.beads){P.mesh.beads.rotation.z=Math.sin(T*2.3)*.06+P.steer*.25;P.mesh.beads.rotation.x=-clamp(P.thr-.3,-1,1)*.15+P.bounce*1.5}
+    return}
+  cam.near=.1;
   const a=1-Math.exp(-dt*k);cam.position.lerp(cp,a);lkS.lerp(lk,a);
   if(shake>0){shake=Math.max(0,shake-dt*1.6);cam.position.x+=rnd(-1,1)*shake*.25;cam.position.y+=rnd(-1,1)*shake*.25}
   cam.lookAt(lkS)}
@@ -384,7 +398,9 @@ function hud(){
 
 /* ---------- الحلقة ---------- */
 let last=performance.now();
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(state==='paused'){renderFrame();requestAnimationFrame(loop);return}
+  T+=dt;
   if(P){
     if(state==='drive'||state==='stalled'||state==='dialog'&&!(R&&R.inBay))drive(dt);
     else if(state==='push')updPush(dt);
@@ -400,7 +416,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
     engineSound(P.engine&&state!=='menu'&&state!=='over',P.rpm,P.thr,!!rough,P.fault&&P.fault.id==='exhaust');
     camUpd(dt);
     hudT-=dt;if(hudT<0&&state!=='menu'){hudT=.1;hud()}}
-  sunFollow(P?P.x:0,P?P.z:0);draw();requestAnimationFrame(loop)}
+  sunFollow(P?P.x:0,P?P.z:0);renderFrame();requestAnimationFrame(loop)}
 
 /* ---------- البداية والنهاية ---------- */
 function getBest(){try{return JSON.parse(localStorage.getItem('ta3bana_best')||'{}')}catch(e){return {}}}
@@ -411,10 +427,10 @@ function renderCars(){$('#cars').innerHTML=CARS.map((c,i)=>`<button class="car${
   $('#cars').querySelectorAll('.car').forEach(b=>b.onclick=()=>{selCar=+b.dataset.i;renderCars();newPlayer(selCar)});
   const b=getBest();$('#best').textContent=b.km?`أحسن رقم ليك: ${fmt2(b.km)} كم بالـ${b.car}`:''}
 function cleanup(){clearPolice();releaseCrowd();if(R&&R.mech)scene.remove(R.mech);R=null;hornOff();$('#rep').hidden=true;$('#dlg').hidden=true;$('#pushUI').hidden=true;$('#act').hidden=true}
-function menu(){cleanup();state='menu';$('#over').hidden=true;$('#menu').hidden=false;['#hud','#spd','#tgt','#ctl','#mute'].forEach(s=>$(s).hidden=true);
+function menu(){cleanup();state='menu';$('#over').hidden=true;$('#menu').hidden=false;['#hud','#spd','#tgt','#ctl','#pauseB','#camB','#mirrorF'].forEach(s=>$(s).hidden=true);
   resetWorld();newPlayer(selCar);ensureSegments();makeTraffic();makePeds();renderCars()}
 function play(){audioInit();cleanup();resetWorld();newPlayer(selCar);P.x=5.15;P.lastZ=P.lastZ0=P.z;ensureSegments();makeTraffic();makePeds();
-  $('#menu').hidden=true;$('#over').hidden=true;$('#hud').hidden=$('#spd').hidden=false;$('#mute').hidden=false;state='drive';P.engine=false;starterSound(true);setTimeout(()=>{if(P)P.engine=true},900);
+  $('#menu').hidden=true;$('#over').hidden=true;$('#hud').hidden=$('#spd').hidden=false;$('#pauseB').hidden=$('#camB').hidden=false;state='drive';goLandscape();P.engine=false;starterSound(true);setTimeout(()=>{if(P)P.engine=true},900);
   shout(`يلا بينا.. معاك ${fmt(P.money)} جنيه و${fmt(P.fuel)} لتر بنزين`,'good');setTimeout(()=>state==='drive'&&shout(isTouch?'دوس بنزين وامشي':'دوس السهم لفوق وامشي'),2400)}
 const RANKS=[[1,'لسه بتسخّن'],[3,'سواق غلبان'],[6,'أسطى على قده'],[10,'ملك الزقة'],[16,'أسطى طريق'],[1e9,'أسطورة العربيات التعبانة']];
 function over(why){const prev=state;state='over';engineSound(false,0,0);hornOff();sirenOff();$('#dlg').hidden=true;$('#pushUI').hidden=true;$('#act').hidden=true;$('#ctl').hidden=true;$('#tgt').hidden=true;$('#rep').hidden=true;
@@ -424,7 +440,7 @@ function over(why){const prev=state;state='over';engineSound(false,0,0);hornOff(
   const rows=[['العربية',P.car.n],['أعطال',fmt(P.stats.faults)],['تصليحات',fmt(P.stats.repairs)],['زقّات',fmt(P.stats.pushes)],['ونش',fmt(P.stats.tows)+(P.towed>0?` (${fmt2(P.towed/1000)} كم)`:'')],['خبطات',fmt(P.stats.crashes)],['خبطت ناس',fmt(P.stats.hits)],['صرفت',fmt(P.stats.spent)+' ج'],['فاضل معاك',fmt(Math.max(0,P.money))+' ج']];
   $('#oRows').innerHTML=rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('');
   const b=getBest();if(why!=='arrest'&&(!b.km||km>b.km))setBest({km,car:P.car.n});
-  setTimeout(()=>{$('#over').hidden=false;$('#hud').hidden=$('#spd').hidden=true},700)}
+  setTimeout(()=>{$('#over').hidden=false;$('#hud').hidden=$('#spd').hidden=true;$('#pauseB').hidden=$('#camB').hidden=$('#mirrorF').hidden=true},700)}
 function shareText(){return `سقت ${P.car.n} تعبانة ومشيت بيها ${fmt2(P.dist/1000)} كم بـ ${fmt(START_MONEY)} جنيه، وزقيتها ${fmt(P.stats.pushes)} مرة. لقبي: ${$('#oRank').textContent}. جرّب انت "عربية تعبانة"`+(SHARE_URL?' '+SHARE_URL:'')}
 
 /* ---------- التحكم ---------- */
@@ -433,12 +449,11 @@ function horn(on){if(state==='menu'||state==='over'||state==='loading')return;if
 addEventListener('keydown',e=>{if(KEYS[e.code]){K[KEYS[e.code]]=1;e.preventDefault()}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat&&state==='push')pushTap()}
   if(e.code==='KeyC'||e.code==='Enter'&&state==='push')clutch();
-  if(e.code==='KeyH'&&!e.repeat)horn(true)});
+  if(e.code==='KeyH'&&!e.repeat)horn(true);if(e.code==='KeyV'&&!e.repeat)toggleCam();if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat)togglePause()});
 addEventListener('keyup',e=>{if(KEYS[e.code])K[KEYS[e.code]]=0;if(e.code==='KeyH')horn(false)});
 for(const [id,k] of [['bGas','gas'],['bBrake','brake'],['bL','left'],['bR','right']]){const b=$('#'+id);
   const on=e=>{e.preventDefault();K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(_){}};const off=()=>{K[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)}
-{const b=$('#bHorn');b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');horn(true)});const off=()=>{b.classList.remove('on');horn(false)};b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}
 $('#bPush').addEventListener('pointerdown',e=>{e.preventDefault();pushTap()});
 $('#bClutch').addEventListener('pointerdown',e=>{e.preventDefault();clutch()});
 $('#skip').onclick=()=>{if(R)R.skip=true};
@@ -446,7 +461,6 @@ $('#go').onclick=play;$('#again').onclick=play;$('#other').onclick=menu;
 $('#copy').onclick=async()=>{const t=shareText();let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
   if(!ok){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch(e){}a.remove()}
   $('#copy').textContent=ok?'اتنسخت! ابعتها لصحابك':'مقدرتش أنسخ.. اكتبها بإيدك'};
-$('#mute').onclick=()=>{setMute(!AU.muted);$('#mute').textContent='الصوت: '+(AU.muted?'مقفول':'شغال');if(!AU.muted)audioInit()};
 addEventListener('blur',()=>{for(const k in K)K[k]=0;hornOff()});
 
 // التحميل
@@ -475,5 +489,61 @@ function collide(dt){const pc=circles(P.x,P.z,P.h,P.L,P.W),pr=P.W/2+.05;
       else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}}
 
 // زرار الجودة
-{const b=$('#qBtn');const names=['خفيفة','متوسطة','عالية'];b.textContent='الجودة: '+names[QUALITY]+' — غيّر';b.onclick=()=>setQuality((QUALITY+2)%3)}
 window.__g={arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+
+/* ================= الإعدادات والتحكم والإيقاف والكاميرا والمراية ================= */
+let inside=false;
+const S=Object.assign({ctl:isTouch?'wheel':'buttons',cam:'out',mirror:1,sound:1,tiltInv:0},(()=>{try{return JSON.parse(localStorage.getItem('ta3bana_s')||'{}')}catch(e){return {}}})());
+function saveS(){try{localStorage.setItem('ta3bana_s',JSON.stringify(S))}catch(e){}}
+function applyS(){const c=$('#ctl');c.classList.remove('mode-wheel','mode-buttons','mode-tilt');c.classList.add('mode-'+S.ctl);setMute(!+S.sound);$('#tiltG').hidden=S.ctl!=='tilt';
+  document.querySelectorAll('#settings .seg').forEach(g=>{const k=g.dataset.k,v=k==='q'?QUALITY:S[k];g.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',String(b.dataset.v)===String(v)))})}
+document.querySelectorAll('#settings .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=g.dataset.k,v=b.dataset.v;
+  if(k==='q'){if(+v!==QUALITY)setQuality(+v);return}
+  S[k]=['mirror','sound','tiltInv'].includes(k)?+v:v;saveS();applyS();if(k==='ctl'&&v==='tilt')askTilt()}));
+applyS();
+// دركسيون: لف بصباعك في دواير
+let wheelA=0,wheelHeld=false,wheelLast=0,tiltV=0;
+{const w=$('#wheelC'),rot=$('#wheelRot');let pid=null;
+  const ang=e=>{const r=w.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))};
+  w.addEventListener('pointerdown',e=>{if(e.target.id==='hornC')return;e.preventDefault();pid=e.pointerId;wheelHeld=true;wheelLast=ang(e);try{w.setPointerCapture(pid)}catch(_){}});
+  w.addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;const a=ang(e);let d=a-wheelLast;if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;wheelLast=a;wheelA=clamp(wheelA+d,-2.4,2.4)});
+  const up=e=>{if(e.pointerId!==pid)return;pid=null;wheelHeld=false};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);
+  (function anim(){if(!wheelHeld)wheelA*=.82;rot.setAttribute('transform',`rotate(${wheelA*57.3} 100 100)`);requestAnimationFrame(anim)})()}
+function steerAnalog(){if(S.ctl==='wheel')return clamp(wheelA/1.9,-1,1);if(S.ctl==='tilt')return tiltV;return 0}
+// إمالة الموبايل
+addEventListener('deviceorientation',e=>{if(S.ctl!=='tilt'||e.beta==null)return;const ang=(screen.orientation&&screen.orientation.angle)??window.orientation??0;
+  let v=ang===90?e.beta:(ang===-90||ang===270)?-e.beta:e.gamma;if(S.tiltInv)v=-v;tiltV=Math.abs(v)<3?0:clamp(v/22,-1,1)});
+function askTilt(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{})}catch(e){}}
+// كلاكس (وسط الدركسيون أو الزرار)
+for(const id of ['hornC','hornB']){const b=$('#'+id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');horn(true)});const off=()=>{b.classList.remove('on');horn(false)};b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}
+// إيقاف
+let preState='drive';
+function togglePause(){if(state==='paused')return resume();if(!['drive','stalled','push','repair','dialog'].includes(state))return;preState=state;state='paused';hornOff();engineSound(false,0,0);$('#pause').hidden=false}
+function resume(){$('#pause').hidden=true;$('#settings').hidden=true;state=preState;last=performance.now()}
+$('#pauseB').onclick=togglePause;$('#resumeB').onclick=resume;
+$('#quitB').onclick=()=>{$('#pause').hidden=true;over('quit')};
+$('#setB').onclick=()=>{$('#pause').hidden=true;applyS();$('#settings').hidden=false};
+$('#qBtn').onclick=()=>{applyS();$('#settings').hidden=false};
+$('#setDone').onclick=()=>{$('#settings').hidden=true;if(state==='paused')$('#pause').hidden=false};
+// الكاميرا
+function toggleCam(){S.cam=S.cam==='in'?'out':'in';saveS();applyS()}
+$('#camB').onclick=toggleCam;
+// المراية: من جوّه بتظهر في مراية العربية، ومن برّه فوق الشاشة
+const mirrorRT=new THREE.WebGLRenderTarget(384,128),mcam=new THREE.PerspectiveCamera(42,3,.3,160);
+function placeMirrorCam(){const h=P.h,c=Math.cos(h),s=Math.sin(h);mcam.position.set(P.x+s*(P.L*.35),1.55,P.z+c*(P.L*.35));mcam.lookAt(P.x+s*40,1.1,P.z+c*40)}
+let mirFrame=0;
+function renderFrame(){const showMir=P&&S.mirror&&['drive','stalled','dialog','paused'].includes(state)&&!(R&&R.inBay);
+  const W=innerWidth,H=innerHeight;
+  draw();renderer.shadowMap.autoUpdate=false;
+  if(showMir){placeMirrorCam();mirFrame++;
+    if(inside){if(QUALITY>=1||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);renderer.setRenderTarget(null)}}}
+  const f=$('#mirrorF');
+  if(showMir&&!inside){const mw=Math.min(W*.3,360),mh=mw*.3,x=(W-mw)/2,y=H-mh-(isTouch?62:64);
+    mcam.aspect=mw/mh;mcam.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);renderer.render(scene,mcam);renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
+    if(f.hidden)f.hidden=false;f.style.cssText=`left:${x-4}px;top:${H-y-mh-4}px;width:${mw+8}px;height:${mh+8}px`}
+  else if(!f.hidden)f.hidden=true;
+  renderer.shadowMap.autoUpdate=true}
+// اللعب بالعرض
+function goLandscape(){if(!isTouch)return;try{const el=document.documentElement;const p=el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):null;Promise.resolve(p).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
+function checkRotate(){$('#rotate').hidden=!(isTouch&&innerHeight>innerWidth&&!rotOk)}
+let rotOk=false;$('#rotOk').onclick=()=>{rotOk=true;checkRotate()};addEventListener('resize',checkRotate);checkRotate();

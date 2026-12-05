@@ -178,7 +178,7 @@ export function buildSedan(key, color, opt = {}) {
   if (S.bar) { const lb = new THREE.Group(); lb.position.set(0, S.roof + .06, -(rr + rf) / 2); body.add(lb); mesh(rbox(1.1, .1, .25, .04), MAT.black(), lb);
     const bl = new THREE.MeshStandardMaterial({ color: 0x2050ff, emissive: 0x1030ff, emissiveIntensity: 1.2 }), rd = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xff1010, emissiveIntensity: 1.2 });
     mesh(rbox(.45, .1, .2, .04), bl, lb).position.set(-.3, .07, 0); mesh(rbox(.45, .1, .2, .04), rd, lb).position.set(.3, .07, 0); g.userData.lights = [bl, rd] }
-  Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H: S.roof + .05, r, hoodY: belt, hoodZ: -(hz0 + hoodLen), paint });
+  Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H: S.roof + .05, r, hoodY: belt, hoodZ: -(hz0 + hoodLen), paint, eye: new THREE.Vector3(-cw * .22, belt + .3, -(cf - .95)), roofY: S.roof, cabW: cw, belt });
   return g;
 }
 // الماتور تحت الكبوت
@@ -242,7 +242,8 @@ export function buildVan(kind, color, opt = {}) {
   const eng = engineBay(W, hl2, kind === 'pickup' ? .98 : 1.05, hl - hl2 - .05); body.add(eng);
   const wheels = [];
   for (const [x, s, n] of [[wb / 2, 1, 'fr'], [wb / 2, -1, 'fl'], [-wb / 2, 1, 'rr'], [-wb / 2, -1, 'rl']]) { const w = makeWheel(r, .21, s, MAT.steel()); w.position.set(s * (W / 2 - .14), r, -x); w.name = n; g.add(w); wheels.push(w) }
-  Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H, r, hoodY: hood.position.y, hoodZ: -hl, paint });
+  const ey = kind === 'pickup' ? 1.28 : 1.45, ez = kind === 'pickup' ? -(hl - 1.0 - .72) : -(hl - P.front - .55);
+  Object.assign(g.userData, { body, wheels, hood, engine: eng, L, W, H, r, hoodY: hood.position.y, hoodZ: -hl, paint, eye: new THREE.Vector3(-W * .22, ey, ez), roofY: kind === 'pickup' ? 1.6 : H, cabW: W - .2, belt: ey - .4 });
   return g;
 }
 // توكتوك
@@ -264,7 +265,7 @@ export function buildTuk(color = 0xb8302a) {
 }
 
 // مصنع عام
-export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3a4a6b, 0xc9a86a, 0x5a5f63, 0xece9e0, 0x8a6b4a];
+export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3a4a6b, 0xc9a86a, 0x5a5f63, 0xece9e0, 0x8a6b4a, 0xb8302a, 0x1f1f22, 0x6f8f5a, 0xd9b44a, 0x4a6f8f, 0x9a9a94, 0xc46a2a, 0x5a3a6b, 0x2a6b6b, 0xe8c8a0, 0x8a1c1c, 0x3f5f3f];
 export function buildVehicle(type, color, opt = {}) {
   switch (type) {
     case 'fiat': return buildSedan('fiat128', color ?? pick(CAR_COLORS), opt);
@@ -290,3 +291,50 @@ export function flatten(g) { g.updateMatrixWorld(true); const by = new Map();
     if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(x) });
   const out = new THREE.Group(); by.forEach((l, m) => { const mg = new THREE.Mesh(mergeGeometries(l), m); mg.castShadow = true; mg.receiveShadow = true; out.add(mg); l.forEach(q => q.dispose()) });
   return out }
+
+// ---------- جوّه العربية: تابلوه ودركسيون وعدادات ومراية (شكل مصري قديم) ----------
+function gaugeTex(kind) { return once('gauge' + kind, () => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#111'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill(); x.strokeStyle = '#cfc8b0'; x.lineWidth = 6; x.beginPath(); x.arc(128, 128, 116, 0, 7); x.stroke();
+  x.fillStyle = '#e8e2cc'; x.font = 'bold 26px Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const n = kind === 'spd' ? 8 : 6; for (let i = 0; i <= n; i++) { const a = Math.PI * .75 + i / n * Math.PI * 1.5; x.save(); x.translate(128, 128); x.rotate(a); x.fillRect(86, -3, 22, 6); x.restore();
+    x.fillText(kind === 'spd' ? i * 20 : i, 128 + Math.cos(a) * 64, 128 + Math.sin(a) * 64) }
+  x.font = 'bold 20px Cairo, sans-serif'; x.fillText(kind === 'spd' ? 'كم/س' : 'x1000', 128, 186);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }) }
+function stickerTex(text, bg, fg) { return once('stk' + text, () => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 256, 64);
+  x.fillStyle = fg; x.font = 'bold 34px Lalezar, Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 36); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t }) }
+const DASH = { fiat: [0x1d1b19, 0x7a1c22, 'ما شاء الله'], lada: [0x4a2e1c, 0x2a3b6b, 'الله أكبر'], peugeot: [0x2a2a2c, 0x5b1a1a, 'يا رب سترك'], taxi: [0x1d1b19, 0xc23a2a, 'حسبي الله'], suzuki: [0x6b6b66, 0x1f4a7a, 'رزق يا رب'], pickup: [0x3a3632, 0x7a5a1c, 'توكلت على الله'], police: [0x1d1d1f, 0x1d1d1f, ''] };
+export function addCockpit(g, type) {
+  const u = g.userData, e = u.eye, body = u.body, cw = u.cabW, [dc, fur, stk] = DASH[type] || DASH.fiat, ck = new THREE.Group(); body.add(ck);
+  const dm = new THREE.MeshStandardMaterial({ color: dc, roughness: .7 }), fm = new THREE.MeshStandardMaterial({ color: fur, roughness: 1 });
+  const dz = e.z - .82, dy = e.y - .42;
+  mesh(rbox(cw - .04, .26, .5, .05), dm, ck).position.set(0, dy, dz);
+  mesh(rbox(cw - .08, .05, .44, .02), fm, ck).position.set(0, dy + .15, dz - .02); // فرو التابلوه
+  // عدادات
+  const bin = mesh(rbox(.42, .2, .14, .04), dm, ck); bin.position.set(e.x, dy + .14, dz + .2);
+  const gs = mesh(new THREE.CircleGeometry(.075, 24), new THREE.MeshBasicMaterial({ map: gaugeTex('spd') }), ck); gs.position.set(e.x - .1, dy + .15, dz + .275);
+  const gr = mesh(new THREE.CircleGeometry(.065, 24), new THREE.MeshBasicMaterial({ map: gaugeTex('rpm') }), ck); gr.position.set(e.x + .1, dy + .15, dz + .275);
+  const nm = new THREE.MeshBasicMaterial({ color: 0xff5a1a }), ng = new THREE.BoxGeometry(.004, .06, .003).translate(0, .025, 0);
+  const n1 = new THREE.Mesh(ng, nm); n1.position.copy(gs.position); n1.position.z += .004; ck.add(n1);
+  const n2 = new THREE.Mesh(ng, nm); n2.position.copy(gr.position); n2.position.z += .004; ck.add(n2);
+  // دركسيون
+  const sw = new THREE.Group(); sw.position.set(e.x, e.y - .3, e.z - .46); sw.rotation.x = -.5; sw.scale.setScalar(.9); ck.add(sw);
+  mesh(new THREE.TorusGeometry(.19, .018, 8, 28), MAT.black(), sw);
+  for (const a of [0, 2.1, 4.2]) { const sp = mesh(new THREE.BoxGeometry(.16, .022, .012), MAT.black(), sw); sp.position.set(Math.cos(a) * .09, Math.sin(a) * .09, 0); sp.rotation.z = a }
+  mesh(new THREE.CylinderGeometry(.05, .05, .03, 16).rotateX(Math.PI / 2), MAT.chrome(), sw);
+  const col = mesh(new THREE.CylinderGeometry(.03, .03, .3, 8), MAT.black(), ck); col.position.set(e.x, e.y - .38, e.z - .55); col.rotation.x = 1.1;
+  // كاسيت وراديو
+  mesh(rbox(.2, .06, .03, .01), MAT.steel(), ck).position.set(0, dy + .02, dz + .26);
+  // مراية جوّه + مسبحة
+  const mir = new THREE.Group(); mir.position.set(0, u.roofY - .13, e.z - .62); mir.scale.setScalar(.8); ck.add(mir);
+  mesh(rbox(.3, .1, .03, .02), MAT.black(), mir);
+  const glassMir = new THREE.Mesh(new THREE.PlaneGeometry(.27, .08), new THREE.MeshBasicMaterial({ color: 0x777777 })); glassMir.position.z = .017; mir.add(glassMir);
+  const beads = new THREE.Group(); beads.position.set(0, -.05, 0); mir.add(beads);
+  const bm = new THREE.MeshStandardMaterial({ color: 0x6b3a1c, roughness: .4 }), bg = new THREE.SphereGeometry(.011, 8, 6);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, b = new THREE.Mesh(bg, bm); b.position.set(Math.sin(a) * .035, -.07 - Math.cos(a) * .07, 0); beads.add(b) }
+  const tas = new THREE.Mesh(new THREE.ConeGeometry(.012, .04, 8), new THREE.MeshStandardMaterial({ color: 0x1f6b3a })); tas.position.y = -.17; beads.add(tas);
+  // ستيكر على التابلوه + علبة مناديل
+  if (stk) { const s = mesh(new THREE.PlaneGeometry(.22, .055), new THREE.MeshBasicMaterial({ map: stickerTex(stk, '#f2e6c8', '#8a1c1c') }), ck); s.position.set(cw * .22, dy + .19, dz + .1); s.rotation.x = -.9 }
+  mesh(rbox(.2, .07, .11, .01), new THREE.MeshStandardMaterial({ color: 0xf1e2e8 }), ck).position.set(cw * .28, dy + .2, dz - .05);
+  ck.visible = false;
+  Object.assign(u, { cockpit: ck, cockpitWheel: sw, needles: [n1, n2], mirrorGlass: glassMir, beads });
+}

@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .gauge i{display:block;width:70px;height:10px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:#fff}
 .gauge em{display:block;height:100%;width:50%;background:var(--grn);transition:width .2s}
 .gauge em.lo{background:var(--red)}
-#spd{position:fixed;inset-inline-end:12px;top:calc(max(10px,env(safe-area-inset-top)) + 52px);padding:4px 12px;text-align:center;z-index:5;pointer-events:none}
+#spd{position:fixed;inset-inline-end:12px;top:calc(max(10px,env(safe-area-inset-top)) + 64px);padding:4px 12px;text-align:center;z-index:5;pointer-events:none}
 #spd b{display:block;font:34px/1 Lalezar,Cairo,sans-serif}#spd small{font-size:12px;font-weight:700}#spd span{display:block;font-size:12px;font-weight:800}
 .rpm{display:block;width:64px;height:6px;border:2px solid var(--ink);border-radius:4px;overflow:hidden;background:#fff;margin:2px auto 0}.rpm em{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--grn),var(--yel) 70%,var(--red))}
 #mute{top:calc(max(10px,env(safe-area-inset-top)) + 140px)!important}
@@ -78,11 +78,78 @@ body:not(.touch) #bHorn{display:none}
 #bClutch{padding:12px 22px;font:24px/1.2 Lalezar,Cairo,sans-serif;background:#d9f5df;animation:pop .2s}
 #mute{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 122px);inset-inline-end:12px;z-index:7;padding:4px 10px;font-size:12px;font-weight:700}
 </style>
-<div id="ctl" hidden>
-  <div class="duo"><button class="cb" id="bL" aria-label="شمال">◀</button><button class="cb" id="bR" aria-label="يمين">▶</button></div>
-  <button class="cb" id="bHorn">كلاكس</button>
-  <div class="duo"><button class="cb brk" id="bBrake">فرامل</button><button class="cb gas" id="bGas">بنزين</button></div>
+<style>
+/* ---- التحكم: دركسيون / زرارين / إمالة ---- */
+#ctl{direction:ltr}
+#ctl .wheel{position:relative;width:min(34vh,190px);height:min(34vh,190px);touch-action:none;pointer-events:auto}
+#ctl .wheel svg{width:100%;height:100%;display:block;filter:drop-shadow(3px 4px 0 rgba(37,23,12,.55))}
+#hornC{position:absolute;left:50%;top:50%;width:30%;height:30%;transform:translate(-50%,-50%);border-radius:50%;border:0;background:radial-gradient(circle at 40% 35%,#5a5a5a,#1d1d1d);box-shadow:inset 0 0 0 3px #999,0 2px 4px rgba(0,0,0,.5)}
+#hornC.on{background:radial-gradient(circle at 40% 35%,#8a6a20,#3a2a10)}
+.pedals{display:flex;gap:14px;align-items:flex-end;pointer-events:auto}
+.pedal{border:3px solid #111;border-radius:10px;background:repeating-linear-gradient(0deg,#2b2b2b 0 7px,#151515 7px 12px);box-shadow:3px 4px 0 rgba(37,23,12,.55),inset 0 0 0 3px #555;touch-action:none}
+.pedal.on{transform:translateY(4px) scale(.97);box-shadow:1px 1px 0 rgba(37,23,12,.55),inset 0 0 0 3px #888}
+#bBrake{width:min(15vh,86px);height:min(17vh,96px)}
+#bGas{width:min(10vh,60px);height:min(26vh,150px);border-radius:8px}
+.arrows{display:flex;gap:14px;pointer-events:auto}
+.arw{width:min(18vh,92px);height:min(18vh,92px);border-radius:50%;border:3px solid var(--ink);background:var(--card);box-shadow:3px 3px 0 var(--ink);touch-action:none}
+.arw svg{width:50%;height:50%}
+.arw.on{background:var(--yel)}
+#hornB{width:min(13vh,64px);height:min(13vh,64px);border-radius:50%;border:3px solid #111;background:radial-gradient(circle at 40% 35%,#5a5a5a,#1d1d1d);box-shadow:3px 3px 0 rgba(37,23,12,.55);touch-action:none;pointer-events:auto;align-self:flex-end;margin-bottom:6px}
+#hornB.on{background:radial-gradient(circle at 40% 35%,#8a6a20,#3a2a10)}
+body:not(.touch) #ctl .wheel, body:not(.touch) #ctl .pedals, body:not(.touch) #ctl .arrows, body:not(.touch) #hornB{display:none}
+.mode-wheel .arrows,.mode-wheel #hornB{display:none!important}
+.mode-buttons .wheel{display:none!important}
+.mode-tilt .wheel,.mode-tilt .arrows{display:none!important}
+/* ---- أزرار فوق: إيقاف وكاميرا ---- */
+.topb{position:fixed;top:max(10px,env(safe-area-inset-top));z-index:7;width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0}
+.topb svg{width:22px;height:22px}
+#pauseB{left:12px}
+#camB{left:66px;width:40px;height:40px;top:calc(max(10px,env(safe-area-inset-top)) + 3px)}
+#mirrorF{position:fixed;z-index:4;border:4px solid #1b1b1b;border-radius:10px;pointer-events:none;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+/* ---- الإيقاف والإعدادات ---- */
+#pause,#settings{position:fixed;inset:0;z-index:12;background:rgba(37,23,12,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+#pause .sign,#settings .sign{width:min(440px,100%);max-height:92vh;overflow:auto;padding:18px;display:grid;gap:10px}
+#pause h2,#settings h2{margin:0;font:34px/1.1 Lalezar,Cairo,sans-serif;color:var(--red);text-align:center}
+.grp{display:grid;gap:6px}.grp b{font-size:15px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:0;padding:9px 6px;border:3px solid var(--ink);border-radius:10px;background:#fff;font-weight:800;font-size:15px}
+.seg button.sel{background:var(--yel)}
+.note{font-size:13px;margin:0;opacity:.8}
+#rotate{position:fixed;inset:0;z-index:30;background:var(--sand);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#rotate svg{width:90px;height:90px;animation:rot 2s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rotate p{font:26px/1.4 Lalezar,Cairo,sans-serif;margin:0}
+@media (orientation:landscape){#rotate{display:none!important}}
+</style>
+<div id="ctl" hidden class="mode-wheel">
+  <div class="wheel" id="wheelC">
+    <svg viewBox="0 0 200 200" id="wheelSvg"><g id="wheelRot">
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#1c1c1c" stroke-width="20"/>
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#3a3a3a" stroke-width="4" stroke-dasharray="6 9"/>
+      <rect x="20" y="92" width="160" height="16" rx="7" fill="#1f1f1f"/>
+      <rect x="92" y="100" width="16" height="78" rx="7" fill="#1f1f1f"/>
+      <circle cx="100" cy="100" r="34" fill="#262626"/>
+      <rect x="94" y="8" width="12" height="14" rx="3" fill="#c9a227"/>
+    </g></svg>
+    <button id="hornC" aria-label="كلاكس"></button>
+  </div>
+  <div class="arrows"><button class="arw" id="bL" aria-label="شمال"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#25170c" stroke-width="3.5" stroke-linecap="round"/></svg></button><button class="arw" id="bR" aria-label="يمين"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="#25170c" stroke-width="3.5" stroke-linecap="round"/></svg></button></div>
+  <button id="hornB" aria-label="كلاكس"></button>
+  <div class="pedals"><button class="pedal" id="bBrake" aria-label="فرامل"></button><button class="pedal" id="bGas" aria-label="بنزين"></button></div>
 </div>
+<button id="pauseB" class="topb sign" hidden aria-label="إيقاف"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#25170c"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#25170c"/></svg></button>
+<button id="camB" class="topb sign" hidden aria-label="الكاميرا"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="15" height="11" rx="2" fill="#25170c"/><path d="M17 11l5-3v9l-5-3z" fill="#25170c"/></svg></button>
+<div id="mirrorF" hidden></div>
+<div id="pause" hidden><div class="sign"><h2>استراحة</h2>
+  <button class="big" id="resumeB">كمّل</button><button class="big alt" id="setB">الإعدادات</button><button class="big alt" id="quitB">اقفل اللعبة</button></div></div>
+<div id="settings" hidden><div class="sign"><h2>الإعدادات</h2>
+  <div class="grp"><b>طريقة السواقة</b><div class="seg" data-k="ctl"><button data-v="wheel">دركسيون</button><button data-v="buttons">زرارين</button><button data-v="tilt">إمالة الموبايل</button></div></div>
+  <div class="grp" id="tiltG"><b>اتجاه الإمالة</b><div class="seg" data-k="tiltInv"><button data-v="0">عادي</button><button data-v="1">معكوس</button></div><p class="note">ميّل الموبايل شمال العربية تروح شمال، ويمين تروح يمين. لو لقيتها معكوسة غيّرها هنا.</p></div>
+  <div class="grp"><b>الكاميرا</b><div class="seg" data-k="cam"><button data-v="out">من برّه</button><button data-v="in">من جوّه</button></div></div>
+  <div class="grp"><b>المراية</b><div class="seg" data-k="mirror"><button data-v="1">شغالة</button><button data-v="0">مقفولة</button></div></div>
+  <div class="grp"><b>الصوت</b><div class="seg" data-k="sound"><button data-v="1">شغال</button><button data-v="0">مقفول</button></div></div>
+  <div class="grp"><b>الجودة</b><div class="seg" data-k="q"><button data-v="2">عالية</button><button data-v="1">متوسطة</button><button data-v="0">خفيفة</button></div><p class="note">تغيير الجودة بيعيد تحميل اللعبة.</p></div>
+  <button class="big" id="setDone">تمام</button></div></div>
+<div id="rotate" hidden><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="#25170c" stroke-width="2"/><circle cx="12" cy="18.5" r="1" fill="#25170c"/></svg><p>لفّ الموبايل بالعرض عشان تلعب</p><button class="big alt" id="rotOk" style="width:auto;padding:8px 22px">العب كده</button></div>
 <button id="act" class="sign" hidden></button>
 <div id="pushUI" hidden>
   <div id="pInfo" class="sign"></div>
@@ -90,7 +157,7 @@ body:not(.touch) #bHorn{display:none}
   <button id="bClutch" class="sign" hidden>دخّل تانية وسيب الدبرياج!</button>
   <button id="bPush" class="sign">زُق!</button>
 </div>
-<button id="mute" class="sign" hidden>الصوت: شغال</button>
+
 
 <style>
 #dlg{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:8;background:linear-gradient(transparent 40%,rgba(37,23,12,.35))}
@@ -156,8 +223,8 @@ body:not(.touch) #bHorn{display:none}
     <div id="cars"></div>
     <button id="go" class="big">دوّر العربية</button>
     <p id="best"></p>
-    <p class="keys"><button id="qBtn" class="qb"></button></p>
-    <p class="keys">على الكمبيوتر: الأسهم للسواقة · المسافة للزق · اضغط H للكلاكس (والناس توسّع)</p>
+    <p class="keys"><button id="qBtn" class="qb">الإعدادات</button></p>
+    <p class="keys">على الكمبيوتر: الأسهم للسواقة · المسافة للزق · H كلاكس · V الكاميرا · Esc إيقاف</p>
   </div>
 </div>
 <div id="over" class="scr" hidden>
