@@ -22,7 +22,7 @@ export function setQuality(q) { QUALITY = q; try { localStorage.setItem('ta3bana
 
 export const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#cv'), antialias: QUALITY >= 1, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY >= 2 ? 1.75 : QUALITY >= 1 ? 1.35 : 1));
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.32;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = QUALITY >= 1; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 export const scene = new THREE.Scene();
@@ -40,8 +40,8 @@ const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.deg
 su.sunPosition.value.copy(sunDir);
 scene.fog = new THREE.Fog(0xd9c7a6, 70, 380);
 
-export const hemi = new THREE.HemisphereLight(0xdfeaf8, 0x9a8468, 1.15); scene.add(hemi);
-export const sun = new THREE.DirectionalLight(0xffd9a8, 3.6);
+export const hemi = new THREE.HemisphereLight(0xdfeaf8, 0x9a8468, .95); scene.add(hemi);
+export const sun = new THREE.DirectionalLight(0xffd9a8, 3.1);
 sun.castShadow = true; const SM = QUALITY >= 2 ? 2048 : 1024; sun.shadow.mapSize.set(SM, SM);
 const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220;
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; scene.add(sun); scene.add(sun.target);

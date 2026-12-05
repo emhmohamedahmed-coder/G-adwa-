@@ -36,8 +36,10 @@ function makeVeh(type){if(type==='horse'||type==='donkey'){const c=buildCart(typ
   if(type==='moto'){const c=buildMoto();return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update}}
   const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
 const FZ=()=>P&&Math.cos(P.h)<0?1:-1;
-function laneFree(x,z,gap){for(const t of TR)if(Math.abs(t.x-x)<1.8&&Math.abs(t.z-z)<gap)return false;
-  if(P&&Math.abs(P.x-x)<1.9&&Math.abs(P.z-z)<gap+4)return false;return true}
+function laneFree(x,z,gap,me){for(const t of TR){if(t===me)continue;if((Math.abs(t.x-x)<1.9||Math.abs(t.lane-x)<1.9)&&Math.abs(t.z-z)<gap+t.v*1.3+(t.L||4)/2)return false}
+  if(P&&Math.abs(P.x-x)<2.1&&Math.abs(P.z-z)<gap+4+Math.abs(P.v)*1.3)return false;
+  if(me&&typeof obstacles==='function'){for(const o of LASTOB)if(!o.me&&!o.light&&Math.abs(o.x-x)<(o.W+(me.W||1.7))/2+.3&&Math.abs(o.z-z)<gap+6)return false}return true}
+let LASTOB=[];
 function placeVeh(t,first){
   for(let a=0;a<12;a++){let x,z;
     if(t.wrong){x=6.05;z=P.z-rnd(90,200)}
@@ -54,24 +56,31 @@ function makeTraffic(){for(const t of TR){scene.remove(t.g);t.g.traverse(o=>o.ge
   for(let k=0;k<7;k++)add(1);for(let k=0;k<7;k++)add(-1)}
 function obstacles(){const o=TR.map(t=>({x:t.x,z:t.z,L:t.L,W:t.W,v:t.v,dir:t.dir,me:t}));
   if(P&&!(R&&R.inBay))o.push({x:P.x,z:P.z,L:P.L,W:P.W,v:P.v,dir:1,player:1});
-  for(const p of PEDS)if(Math.abs(p.x)<7.3)o.push({x:p.x,z:p.z,L:.7,W:.7,v:0,ped:1});
+  for(const p of PEDS)if(Math.abs(p.x)<7.3&&p.mode!=='riding')o.push({x:p.x,z:p.z,L:.8,W:.8,v:0,ped:1});
+  // أي حد واقف في الشارع: السواق وهو بيزق أو بيغيّر كاوتش، الأسطى، شحات الإشارة، أمين الشرطة
+  const per=g=>g&&g.visible!==false&&o.push({x:g.position.x,z:g.position.z,L:.9,W:.9,v:0,ped:1});
+  if(driver&&driver.visible)per(driver);if(R&&R.mech&&!R.inBay)per(R.mech);if(lightBeg&&lightBeg.mode!=='off')per(lightBeg.g);
+  if(EV&&EV.off)per(EV.off);if(EV&&EV.cop)o.push({x:EV.cop.position.x,z:EV.cop.position.z,L:4.4,W:1.8,v:0,dir:1});
   for(const L of W.lights){const st=lightState(L,T);if(st!=='g'){o.push({x:3.7,z:L.z-1.2,L:2,W:4.2,v:0,dir:1,light:1});o.push({x:-3.7,z:L.z-12+1.2,L:2,W:4.2,v:0,dir:1,light:1})}}
   for(const s of W.solids)if(Math.abs(s.z-P.z)<260)o.push({x:s.x,z:s.z,L:s.L,W:s.W,v:0,dir:1});
   if(POLICE)o.push({x:POLICE.x,z:POLICE.z,L:POLICE.L,W:POLICE.W,v:POLICE.v,dir:1});
   return o}
-function updTraffic(dt){const ob=obstacles();
+function updTraffic(dt){const ob=obstacles();LASTOB=ob;
   for(const t of TR){let lead=null,gap=1e9;const fwd=t.dir===1?-1:1;
-    for(const o of ob){if(o.me===t)continue;if(Math.abs(o.x-t.x)>(o.W+t.W)/2+.25)continue;
+    for(const o of ob){if(o.me===t)continue;if(Math.min(Math.abs(o.x-t.x),Math.abs(o.x-t.lane))>(o.W+t.W)/2+.3)continue;
       const dz=(o.z-t.z)*fwd;if(dz<=0)continue;const g=dz-(o.L+t.L)/2;if(g<gap){gap=g;lead=o}}
     let want=t.vmax;
     if(lead){const safe=4+t.v*1.1;if(gap<safe)want=Math.min(want,Math.max(0,(lead.ped?0:Math.abs(lead.v))*(gap/safe))*(gap<2.2?0:1))}
     t.v+=clamp(want-t.v,-9*dt,2.6*dt);t.v=Math.max(0,t.v);
     if(lead&&gap<8&&t.v<1.2){t.block+=dt;
       if((lead.player||lead.ped)&&state!=='menu'){t.honk-=dt;if(t.honk<0){t.honk=rnd(2.5,5);farHorn(Math.abs(t.z-P.z));if(lead.player&&Math.random()<.45&&Math.abs(t.z-P.z)<25)shout(pick(L_HONK))}}
-      if(t.block>(t.type==='moto'?.4:1.4)&&!t.wrong&&!t.cart){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9)){t.lane=nl;t.block=0}}}
+      if(t.block>(t.type==='moto'?.4:1.4)&&!t.wrong&&!t.cart){const nl=t.dir===1?(t.lane>3?2.2:5.15):(t.lane<-3?-2.2:-5.15);if(laneFree(nl,t.z,9,t)){t.lane=nl;t.block=0}}}
     else t.block=0;
     if(Math.abs(t.x-t.lane)>.01)t.x+=clamp(t.lane-t.x,-2.4*dt,2.4*dt);
     t.z+=fwd*t.v*dt;
+    // منع التداخل نهائياً: لو فيه حاجة قدامك في نفس المكان، العربية بتقف وراها ومابتعدّيش جواها
+    for(const o of ob){if(o.me===t||o.light)continue;const ox=o.me?o.me.x:o.x,oz=o.me?o.me.z:o.z;if(Math.abs(ox-t.x)>=(o.W+t.W)/2+.08)continue;
+      const dz=(oz-t.z)*fwd,need=(o.L+t.L)/2+(o.ped?1.1:.4);if(dz>=0&&dz<need){t.z=oz-fwd*need;t.v=Math.min(t.v,o.ped?0:Math.max(0,Math.abs(o.me?o.me.v:(o.v||0))))}}
     const rel=(t.z-P.z)*FZ(),far=rel>AHEAD*SEG||rel<-(t.dir===1?75:40);
     if(far)placeVeh(t,false);
     t.g.position.set(t.x,0,t.z);t.g.rotation.y=(t.dir===1?0:Math.PI)+(t.lane-t.x)*.12*(t.dir===1?-1:1);if(t.anim)t.anim(dt,t.v,Math.abs(t.z-P.z)<70)}
@@ -287,9 +296,9 @@ function updEvents(dt){if(!P||state!=='drive')return;
     if(cars.length){const old=cars.map(t=>t.vmax);cars.forEach(t=>{t.vmax=4.2;t.wed=1});EV={t:0,dur:22,upd:dt=>{if(Math.random()<dt*3)farHorn(rnd(8,30))},end:()=>cars.forEach((t,i)=>{t.vmax=old[i];t.wed=0})};shout('💃 زفّة! عربيات الفرح ماشية بالراحة وكلاكسات من كل حتة.. استحمل','good')}}
   else if(k==='checkpoint'){const z=P.z-90;const cop=buildVehicle('police');cop.position.set(6.3,0,z);scene.add(cop);const cones=[];
     for(let i=0;i<6;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.18,.55,10),new THREE.MeshStandardMaterial({color:0xff6a00,roughness:.5}));c.position.set(4.6-i*.4,.27,z+6+i*1.2);c.castShadow=true;scene.add(c);cones.push(c)}
-    const off=makePerson('man',{top:'#e8e6df',bottom:'#1d1d22',hair:'#1d1712'});off.position.set(5.2,0,z+2);off.rotation.y=-Math.PI/2;scene.add(off);setAnim(off,'idle');
+    const off=makePerson('man',{top:'#e8e6df',bottom:'#1d1d22',hair:'#1d1712'});off.position.set(6.9,0,z+2);off.rotation.y=-Math.PI/2;scene.add(off);setAnim(off,'idle');
     let done=0;shout('🚓 كمين قدام بـ٩٠ متر.. هدّي السرعة','bad');
-    EV={t:0,dur:40,upd:dt=>{updPerson(off,dt);if(!done&&P.z<z+3){done=1;const kmh=P.v*3.6;if(kmh>30){const fine=Math.round(300*DF().price/50)*50;pay(fine);shout(`أمين الشرطة: "رخصك يا أسطى.. وانت داخل على الكمين بـ${fmt(kmh)}!" — مخالفة ${fmt(fine)} ج`,'bad')}else shout('أمين الشرطة: "اتفضل يا باشا.. ربنا معاك"','good')}},
+    EV={t:0,dur:40,off,cop,upd:dt=>{updPerson(off,dt);if(!done&&P.z<z+3){done=1;const kmh=P.v*3.6;if(kmh>30){const fine=Math.round(300*DF().price/50)*50;pay(fine);shout(`أمين الشرطة: "رخصك يا أسطى.. وانت داخل على الكمين بـ${fmt(kmh)}!" — مخالفة ${fmt(fine)} ج`,'bad')}else shout('أمين الشرطة: "اتفضل يا باشا.. ربنا معاك"','good')}},
       end:()=>{scene.remove(cop);scene.remove(off);cones.forEach(c=>scene.remove(c))}}}}
 // ===== التوصيلات: ناس بتشاور على الرصيف، توصّلهم وتاخد أجرة =====
 const PLACES=['محطة مصر','العتبة','الجامعة','موقف عبود','المستشفى','السيدة زينب','الحسين','الكوربة','سوق الجمعة','مدينة نصر','رمسيس','الدقي'];
