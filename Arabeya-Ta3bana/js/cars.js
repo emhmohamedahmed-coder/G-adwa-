@@ -1,7 +1,7 @@
 // ================= العربيات: موديلات مصرية مبنية بالكود =================
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const cache = {};
 const once = (k, f) => cache[k] || (cache[k] = f());
@@ -77,22 +77,105 @@ function strip(p, a, b, z, th, w, mat) { // شريط من نقطة لنقطة ف
 // عجلة: كاوتش + جنط صاج + طاسة
 function wheelGeo(r, w) {
   return once('wheel' + r + w, () => {
-    const pts = []; const n = 10;
-    for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + Math.PI * i / n; pts.push(new THREE.Vector2(r * .72 + Math.cos(a) * r * .28, Math.sin(a) * w / 2)) }
-    const tire = new THREE.LatheGeometry(pts, 22); tire.rotateZ(Math.PI / 2);
-    const rim = new THREE.CylinderGeometry(r * .7, r * .7, w * .82, 20); rim.rotateZ(Math.PI / 2);
-    const cap = new THREE.CylinderGeometry(r * .42, r * .48, w * .9, 18); cap.rotateZ(Math.PI / 2);
+    // كاوتش بجنب منفوخ وكتف مدوّر (superellipse) + جنط صاج مقعّر + طاسة مقبّبة
+    const pts = [], n = 16, ri = r * .64;
+    for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + Math.PI * i / n, ca = Math.cos(a), sa = Math.sin(a); const k = Math.sign(ca) * Math.pow(Math.abs(ca), .55), q = Math.sign(sa) * Math.pow(Math.abs(sa), .7);
+      pts.push(new THREE.Vector2(ri + (r - ri) * (.5 + .5 * k), q * w / 2)) }
+    const tire = new THREE.LatheGeometry(pts, 32); tire.rotateZ(Math.PI / 2);
+    const rp = [[ri * 1.02, -w * .42], [ri * .98, -w * .38], [ri * .8, -w * .2], [ri * .55, -w * .28], [ri * .3, -w * .3], [0, -w * .3]].map(([a, b]) => new THREE.Vector2(a, b));
+    const rimL = new THREE.LatheGeometry(rp, 28); rimL.rotateZ(Math.PI / 2);
+    const back = new THREE.CylinderGeometry(ri, ri, w * .84, 24, 1, true); back.rotateZ(Math.PI / 2);
+    const rim = mergeGeometries([rimL, back]);
+    const cp = [[r * .44, 0], [r * .42, .015], [r * .3, .04], [r * .12, .055], [0, .058]].map(([a, b]) => new THREE.Vector2(a, b));
+    const cap = new THREE.LatheGeometry(cp, 24); cap.rotateZ(Math.PI / 2);
     return { tire, rim, cap };
   });
 }
 function makeWheel(r, w, side, capMat) {
   const g = new THREE.Group(), G = wheelGeo(r, w);
-  mesh(G.tire, MAT.rubber(), g); mesh(G.rim, MAT.steel(), g); if (capMat) { const c = mesh(G.cap, capMat, g); c.position.x = side * .02 }
+  mesh(G.tire, MAT.rubber(), g); const rm = mesh(G.rim, MAT.steel(), g); rm.scale.x = side; if (capMat) { const c = mesh(G.cap, capMat, g); c.scale.x = side; c.position.x = side * w * .32 }
   // صواميل
   for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; const b = mesh(once('nut', () => new THREE.BoxGeometry(.03, .03, .03)), MAT.chrome(), g); b.position.set(side * w * .45, Math.cos(a) * r * .22, Math.sin(a) * r * .22) }
   return g;
 }
 
+
+// ================= V2: جسم العربية متشكّل (loft) بدل الألواح المبثوقة =================
+const lerpPts = (pts, x) => { if (x <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (x <= pts[i][0]) { const [a, ya] = pts[i - 1], [b, yb] = pts[i], t = (x - a) / (b - a || 1); return ya + (yb - ya) * t } return pts[pts.length - 1][1] };
+// stations: مصفوفة x، section(x) => [[z,y],...] من تحت-النص لحد فوق-النص (جنب واحد)، part(x, segIndex, nSeg) => مفتاح خامة أو null (فتحة)
+function loft(stations, section, part, mats, cap) {
+  const rings = stations.map(x => { const s = section(x), full = [...s.map(p => [p[0], p[1]]), ...s.slice(0, -1).reverse().map(p => [-p[0], p[1]])]; return { x, s: full, n: s.length } });
+  const by = {}; const push = (k, a, b, c2) => { (by[k] || (by[k] = [])).push(...a, ...b, ...c2) };
+  const P = (r, j) => [r.s[j][0], r.s[j][1], -r.x];
+  for (let i = 0; i < rings.length - 1; i++) { const A = rings[i], B = rings[i + 1], m = A.s.length, n = A.n;
+    for (let j = 0; j < m - 1; j++) { const seg = j < n - 1 ? j : (m - 2 - j); const k = part((A.x + B.x) / 2, seg, n - 1); if (!k) continue;
+      const a = P(A, j), b = P(B, j), c3 = P(B, j + 1), d = P(A, j + 1); push(k, a, b, c3); push(k, a, c3, d) } }
+  if (cap) for (const r of [rings[0], rings[rings.length - 1]]) { const cy = r.s.reduce((s, p) => s + p[1], 0) / r.s.length, cz = 0, front = r === rings[rings.length - 1];
+    for (let j = 0; j < r.s.length - 1; j++) { const a = [cz, cy, -r.x], b = P(r, j), d = P(r, j + 1); front ? push(cap, a, b, d) : push(cap, a, d, b) } }
+  const g = new THREE.Group();
+  for (const k in by) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(by[k], 3));
+    const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = -p.getZ(i) / 4 + .5 + p.getX(i) * .15; uv[i * 2 + 1] = p.getY(i) / 1.6 } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.computeVertexNormals(); const g2 = mergeVerts(geo); mesh(g2, mats[k], g) }
+  return g;
+}
+function mergeVerts(geo) { try { const t = mergeVertices(geo, 1e-4); t.computeVertexNormals(); return t } catch (e) { return geo } }
+function tube(pts, r, mat, p) { const curve = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(q[0], q[1], q[2])), false, 'catmullrom', .1); return mesh(new THREE.TubeGeometry(curve, Math.max(4, pts.length * 4), r, 8, false), mat, p) }
+function sedanShape(S) {
+  const { L, W, r } = S, hl = L / 2, xf = S.wb / 2, xr = -S.wb / 2, y0 = S.ground, belt = S.belt, [cr, rr, rf, cf] = S.cabin;
+  const top = [[-hl, S.trunkRear - .07], [-hl + .07, S.trunkRear], [-hl + .3, belt - .01], [cr, belt], [cf, belt], [hl - .32, S.hoodFront + .035], [hl - .07, S.hoodFront], [hl, S.hoodFront - .07]];
+  const R = r + .075, arch = [xf, xr];
+  const halfW = x => { const e = Math.abs(x), a = hl - .38; let w = W / 2; if (e > a) { const t = (e - a) / .38; w *= 1 - .11 * t * t } return w };
+  const bot = x => { let y = y0 + .04 + (Math.abs(x) > hl - .2 ? (Math.abs(x) - hl + .2) * .4 : 0); for (const xa of arch) { const d = x - xa; if (Math.abs(d) < R) y = Math.max(y, r + Math.sqrt(R * R - d * d)) } return y };
+  const sec = x => { const w = halfW(x), t = lerpPts(top, x), ys = t - .075, yb = Math.min(bot(x), ys - .06), mid = (yb + ys) / 2;
+    return [[0, yb], [w * .9, yb], [w * .975, yb + .03], [w, Math.min(yb + .1, mid)], [w * 1.004, mid], [w * .985, ys], [w * .955, t - .02], [w * .86, t], [w * .45, t + .016], [0, t + .02]] };
+  return { hl, xf, xr, y0, belt, cr, rr, rf, cf, top, halfW, sec };
+}
+function buildBodyV2(S, paint, body) {
+  const sh = sedanShape(S), { hl, cr, rr, rf, cf, belt } = sh, N = 64, st = [];
+  for (let i = 0; i <= N; i++) st.push(-hl + (2 * hl) * i / N);
+  for (const x of [cf + .005, hl - .05]) st.push(x); st.sort((a, b) => a - b);
+  const hoodIn = x => x > cf + .005 && x < hl - .05;
+  loft(st, sh.sec, (x, seg, n) => seg === 0 ? 'u' : (hoodIn(x) && seg >= 6 ? null : 'p'), { p: paint, u: MAT.under() }, 'p').children.slice().forEach(o => body.add(o));
+  // الكبوت: نفس السطح من فوق، مرفوع سنة، وبيلف حوالين حافته الورانية
+  const hst = st.filter(x => x >= cf + .005 && x <= hl - .05), y0h = lerpPts(sh.top, cf + .005) + .006;
+  const hsec = x => sh.sec(x).slice(6).map(([z, y]) => [z, y + .006]);
+  const hood = new THREE.Group(); hood.position.set(0, y0h, -(cf + .005)); body.add(hood);
+  const hg = loft(hst, x => [[sh.halfW(x) * .955 - .012, hsec(x)[0][1] - .004], ...hsec(x).slice(1)], () => 'p', { p: paint });
+  const hu = loft(hst, x => [[sh.halfW(x) * .955 - .012, hsec(x)[0][1] - .016], ...hsec(x).slice(1).map(([z, y]) => [z, y - .014])], () => 'u', { u: MAT.under() });
+  hu.children.forEach(o => { o.geometry.index ? null : 0; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 3) { const t = [p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)]; p.setXYZ(i + 1, p.getX(i + 2), p.getY(i + 2), p.getZ(i + 2)); p.setXYZ(i + 2, ...t) } o.geometry.computeVertexNormals() });
+  for (const grp of [hg, hu]) { grp.position.set(0, -y0h, cf + .005); hood.add(grp) }
+  // الكابينة: إزاز مايل + سقف مقوّس + عواميد
+  const cw = S.W - .16, roofL = [[cr, belt], [rr, S.roof], [rf, S.roof], [cf, belt]], gst = [];
+  for (let i = 0; i <= 36; i++) gst.push(cr + (cf - cr) * i / 36);
+  const gsec = x => { const yt = lerpPts(roofL, x), hb = cw / 2, ht = hb * .84, f = Math.min(1, (yt - belt) / .12); return [[hb, belt - .01], [hb - (hb - ht) * f, yt - .035 * f], [ht * .9 * f + hb * (1 - f) * .9, yt], [ht * .45, yt + .025 * f], [0, yt + .03 * f]] };
+  const isRoof = x => x > rr + .04 && x < rf - .04;
+  loft(gst, gsec, (x, seg) => seg === 0 ? 'g' : (isRoof(x) ? 'p' : 'g'), { g: MAT.glass(), p: paint }).children.slice().forEach(o => body.add(o));
+  const edge = (x, j, s) => { const p = gsec(x)[j]; return [s * p[0], p[1], -x] };
+  for (const s of [-1, 1]) {
+    tube([edge(cf, 0, s), edge((cf + rf) / 2, 1, s), edge(rf, 1, s)], .035, paint, body);              // عمود A
+    tube([edge(rf, 1, s), edge((rf + rr) / 2, 1, s), edge(rr, 1, s)], .03, paint, body);                // حافة السقف
+    tube([edge(rr, 1, s), edge((rr + cr) / 2, 1, s), edge(cr + .02, 0, s)], .055, paint, body);         // عمود C
+    const bx = (rr + rf) / 2 + .05; tube([edge(bx, 0, s), edge(bx, 1, s)], .03, MAT.black(), body);     // عمود B
+  }
+  for (const x of [cf, cr + .02]) tube([edge(x, 0, -1), [0, belt - .005, -x], edge(x, 0, 1)], .02, MAT.black(), body); // جلدة الإزاز
+  return { hood, cw, bx: (rr + rf) / 2 + .05, sh };
+}
+
+
+function vanLoft(P, kind, paint, body) {
+  const { L, W, H, wb, r, y0 } = P, hl = L / 2, R = r + .08, ws0 = kind === 'micro' ? .64 : .46, ws1 = kind === 'micro' ? .42 : .28;
+  const top = [[-hl, H - .12], [-hl + .1, H], [hl - ws0, H], [hl - ws1, 1.19], [hl - .06, 1.12], [hl, 1.0]];
+  const halfW = x => { const e = x > 0 ? x : -x, a = hl - .3; let w = W / 2; if (e > a) { const t = (e - a) / .3; w *= 1 - .07 * t * t } return w };
+  const bot = x => { let y = y0 + .05; for (const xa of [wb / 2, -wb / 2]) { const d = x - xa; if (Math.abs(d) < R) y = Math.max(y, r + Math.sqrt(R * R - d * d)) } return y };
+  const sec = x => { const w = halfW(x), t = lerpPts(top, x), belt = Math.min(1.16, t - .1), yb = Math.min(bot(x), belt - .08), mid = (yb + belt) / 2, wt = Math.max(belt + .02, t - .13);
+    return [[0, yb], [w * .9, yb], [w * .975, yb + .03], [w, Math.min(yb + .1, mid)], [w * 1.004, belt], [w * .955, wt], [w * .9, t - .02], [w * .5, t + .012], [0, t + .016]] };
+  const wl = kind === 'micro' ? 3.3 : 2.1, nP = kind === 'micro' ? 5 : 3, x0 = -hl + .25, pil = [x0, hl - ws0 - .05]; for (let i = 1; i < nP; i++) pil.push(x0 + i * wl / nP); pil.push(x0 + wl);
+  const isP = x => pil.some(p => Math.abs(x - p) < .045), win = x => x > x0 && x < hl - ws0 + .05, wsZ = x => x > hl - ws0 + .02 && x < hl - ws1 - .01;
+  const st = []; for (let i = 0; i <= 70; i++) st.push(-hl + L * i / 70); for (const p of pil) st.push(p - .045, p + .045); st.sort((a, b) => a - b);
+  loft(st, sec, (x, seg) => seg === 0 ? 'u' : seg === 4 ? ((win(x) && !isP(x)) || (x > hl - ws0 + .05 && x < hl - ws1 - .02) ? 'g' : 'p') : (seg >= 5 && wsZ(x) ? 'g' : 'p'), { p: paint, u: MAT.under(), g: MAT.glass() }, 'p').children.slice().forEach(o => body.add(o));
+  // جلدة سودا حوالين الإزاز القدامي
+  for (const s of [-1, 1]) tube([[s * halfW(hl - ws0) * .9, H - .02, -(hl - ws0)], [s * halfW(hl - ws1) * .95, 1.2, -(hl - ws1)]], .025, MAT.black(), body);
+}
 // ---------- مواصفات الموديلات ----------
 // x = طولي (قدام موجب)، y = ارتفاع. الأرقام بالمتر
 export const MODELS = {
@@ -117,23 +200,7 @@ export function buildSedan(key, color, opt = {}) {
   const worn = opt.worn ?? .6, paint = paintMat(color, worn, opt.seed || 1);
   const [cr, rr, rf, cf] = S.cabin; // قاعدة الإزاز الخلفي، سقف خلف، سقف قدام، قاعدة الإزاز القدامي
   const arches = [{ x: xf, cy: r, r: r + .06, y0 }, { x: xr, cy: r, r: r + .06, y0 }];
-  // الجسم
-  const prof = [[-hl, y0 + .02], [-hl - .02, S.trunkRear - .1], [-hl + .02, S.trunkRear], [-hl + .2, belt - .01], [cr, belt],
-    [cf, belt], [hl - .25, S.hoodFront + .03], [hl - .02, S.hoodFront], [hl + .01, S.hoodFront - .12], [hl, y0 + .04], 'arches', [-hl, y0 + .02]];
-  // arches بتتعمل من قدام لورا
-  const bodyArches = [{ x: xf, cy: r, r: r + .06, y0 }, { x: xr, cy: r, r: r + .06, y0 }];
-  const bodyGeo = extrudeSide(prof, W, .05, bodyArches);
-  mesh(bodyGeo, paint, body);
-  // الكابينة (إزاز) + السقف + العواميد
-  const cw = W - .16;
-  const cab = new THREE.Shape(); cab.moveTo(cr, belt - .02); cab.lineTo(rr, S.roof - .03); cab.lineTo(rf, S.roof - .03); cab.lineTo(cf, belt - .02); cab.closePath();
-  const cg = new THREE.ExtrudeGeometry(cab, { depth: cw - .06, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 2 }); cg.translate(0, 0, -(cw - .06) / 2); cg.rotateY(Math.PI / 2);
-  mesh(cg, MAT.glass(), body);
-  const roof = new THREE.Shape(); roof.moveTo(rr - .05, S.roof - .05); roof.lineTo(rr - .02, S.roof + .02); roof.lineTo(rf + .02, S.roof + .02); roof.lineTo(rf + .05, S.roof - .05); roof.closePath();
-  const rg = new THREE.ExtrudeGeometry(roof, { depth: cw - .02, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 3 }); rg.translate(0, 0, -(cw - .02) / 2); rg.rotateY(Math.PI / 2);
-  mesh(rg, paint, body);
-  const pil = (a, b, w) => { for (const s of [-1, 1]) strip(body, a, b, s * (cw / 2 + .005), .05, w, paint) };
-  pil([cf, belt], [rf, S.roof - .02], .07); pil([cr, belt], [rr, S.roof - .02], .1); const bx = (rr + rf) / 2 + .05; pil([bx, belt], [bx, S.roof - .02], .07);
+  const V2 = buildBodyV2(S, paint, body), cw = V2.cw, bx = V2.bx;
   // تريم كروم على خط الشباك
   for (const s of [-1, 1]) { const t = mesh(rbox(.012, .02, cf - cr, .006), MAT.chrome(), body); t.position.set(s * (W / 2 - .01), belt + .005, -(cf + cr) / 2) }
   if (S.strip) for (const s of [-1, 1]) { const t = mesh(rbox(.014, .025, L - .3, .008), MAT.chrome(), body); t.position.set(s * (W / 2 + .02), belt - .2, 0) }
@@ -171,12 +238,8 @@ export function buildSedan(key, color, opt = {}) {
   const ex = mesh(once('exh', () => new THREE.CylinderGeometry(.03, .03, .25, 10).rotateX(Math.PI / 2)), MAT.steel(), body); ex.position.set(W * .3, y0 + .02, hl + .1);
   // إريال
   const an = mesh(once('ant', () => new THREE.CylinderGeometry(.004, .004, .7, 4)), MAT.black(), body); an.position.set(W * .42, belt + .35, -(cf - .15)); an.rotation.z = -.25;
-  // الكبوت بيتفتح
-  const hoodLen = (hl - .04) - cf, hz0 = cf; // من قاعدة الإزاز لقدام
-  const hs = new THREE.Shape(); hs.moveTo(0, 0); hs.lineTo(hoodLen - .2, (S.hoodFront + .03 - belt) * ((hoodLen - .2) / ((hl - .25) - cf))); hs.lineTo(hoodLen, S.hoodFront - belt); hs.lineTo(hoodLen, S.hoodFront - belt - .03); hs.lineTo(0, -.03); hs.closePath();
-  const hg = new THREE.ExtrudeGeometry(hs, { depth: W - .2, bevelEnabled: true, bevelThickness: .02, bevelSize: .02, bevelSegments: 2 }); hg.translate(0, 0, -(W - .2) / 2); hg.rotateY(Math.PI / 2);
-  const hood = new THREE.Group(); hood.position.set(0, belt + .012, -hz0); body.add(hood); mesh(hg, paint, hood);
-  const eng = engineBay(W, hoodLen, belt, hz0); body.add(eng);
+  const hood = V2.hood, hz0 = cf, hoodLen = (hl - .04) - cf;
+  const eng = engineBay(W, hoodLen, S.hoodFront - .14, hz0); body.add(eng);
   // العجل
   const wheels = [];
   for (const [x, s, name] of [[xf, 1, 'fr'], [xf, -1, 'fl'], [xr, 1, 'rr'], [xr, -1, 'rl']]) {
@@ -210,8 +273,7 @@ export function buildVan(kind, color, opt = {}) {
   const arches = [{ x: wb / 2, cy: r, r: r + .07, y0 }, { x: -wb / 2, cy: r, r: r + .07, y0 }];
   let prof;
   if (kind === 'pickup') prof = [[-hl, y0], [-hl, .95], [hl - 1.75, .95], [hl - 1.75, 1.0], [hl - 1.0, 1.0], [hl - .05, .92], [hl, .82], [hl, y0 + .05], 'arches', [-hl, y0]];
-  else prof = [[-hl, y0], [-hl, H - .1], [-hl + .08, H], [hl - P.front, H], [hl - .02, 1.15], [hl, 1.0], [hl, y0 + .05], 'arches', [-hl, y0]];
-  mesh(extrudeSide(prof, W, .06, arches), paint, body);
+  if (kind === 'pickup') mesh(extrudeSide(prof, W, .06, arches), paint, body); else vanLoft(P, kind, paint, body);
   const glass = MAT.glass();
   if (kind === 'pickup') {
     const x0 = hl - 1.75, x1 = hl - 1.0;
@@ -224,12 +286,7 @@ export function buildVan(kind, color, opt = {}) {
     const tg = mesh(rbox(W, .38, .06, .02), paint, body); tg.position.set(0, 1.15, hl - .03);
     if (opt.cargo) for (let i = 0; i < 10; i++) { const c = mesh(once('mel', () => new THREE.SphereGeometry(.17, 12, 10)), once('melm', () => new THREE.MeshStandardMaterial({ color: 0x2f6b2a, roughness: .6 })), body); c.position.set(rnd(-.55, .55), 1.12 + (i > 5 ? .2 : 0), -(-hl + rnd(.3, 1.7))) }
   } else {
-    // شبابيك جنب + قدام
-    const wl = kind === 'micro' ? 3.3 : 2.1;
-    for (const s of [-1, 1]) { const w = mesh(rbox(.04, .48, wl, .03), glass, body); w.position.set(s * (W / 2 + .005), H - .42, -(-hl + .25 + wl / 2));
-      for (let i = 1; i < (kind === 'micro' ? 5 : 3); i++) { const p = mesh(once('vp', () => new THREE.BoxGeometry(.05, .5, .06)), paint, body); p.position.set(s * (W / 2 + .01), H - .42, -(-hl + .25 + i * wl / (kind === 'micro' ? 5 : 3))) } }
-    const ws = mesh(rbox(W - .16, .6, .04, .03), glass, body); ws.position.set(0, H - .38, -(hl - P.front * .55)); ws.rotation.x = -Math.atan2(P.front * .8, H - 1.15) * .6;
-    const rw = mesh(rbox(W - .3, .45, .03, .03), glass, body); rw.position.set(0, H - .4, hl + .07);
+    const rw = mesh(rbox(W - .34, .5, .02, .02), glass, body); rw.position.set(0, H - .42, hl + .005);
     if (kind === 'micro') { for (const s of [-1, 1]) { const st = mesh(rbox(.02, .14, L - .3, .01), once('mstripe', () => new THREE.MeshStandardMaterial({ color: 0x2a5aa8, roughness: .5 })), body); st.position.set(s * (W / 2 + .03), .95, 0) }
       const rack = mesh(rbox(W - .3, .05, L * .5, .02), MAT.black(), body); rack.position.set(0, H + .1, .3) }
     for (let k = 0; k < 2; k++) { const st = mesh(rbox(W - .3, .45, .4, .05), MAT.seat(), body); st.position.set(0, 1.05, -(hl - .9 - k * 1.1)) }
@@ -243,8 +300,8 @@ export function buildVan(kind, color, opt = {}) {
   const gr = mesh(rbox(W * .5, .14, .04, .02), MAT.black(), body); gr.position.set(0, .75, -(hl + .075));
   const un = mesh(new THREE.BoxGeometry(W - .2, .14, L - .5), MAT.under(), body); un.position.y = y0 + .03;
   // كبوت (قدام العربية)
-  const hood = new THREE.Group(); const hl2 = kind === 'pickup' ? .75 : .5; hood.position.set(0, kind === 'pickup' ? 1.0 : 1.1, -(hl - hl2 - .05)); body.add(hood);
-  const hp = mesh(rbox(W - .2, .04, hl2, .02), paint, hood); hp.position.z = -hl2 / 2;
+  const hood = new THREE.Group(); const hl2 = kind === 'pickup' ? .75 : kind === 'micro' ? .36 : .22; hood.position.set(0, kind === 'pickup' ? 1.0 : 1.155, -(hl - hl2 - .05)); body.add(hood);
+  const hp = mesh(rbox(W - (kind === 'pickup' ? .2 : .3), .035, hl2, .015), paint, hood); hp.position.z = -hl2 / 2;
   const eng = engineBay(W, hl2, kind === 'pickup' ? .98 : 1.05, hl - hl2 - .05); body.add(eng);
   const wheels = [];
   for (const [x, s, n] of [[wb / 2, 1, 'fr'], [wb / 2, -1, 'fl'], [-wb / 2, 1, 'rr'], [-wb / 2, -1, 'rl']]) { const w = makeWheel(r, .21, s, MAT.steel()); w.position.set(s * (W / 2 - .14), r, -x); w.name = n; g.add(w); wheels.push(w) }
@@ -341,7 +398,7 @@ function addTaxiStripe(c) { const { body, W, L } = c.userData; const m = once('t
 
 // دمج عربيات الزحمة في قطع قليلة (أداء)
 export function flatten(g) { g.updateMatrixWorld(true); const by = new Map();
-  g.traverse(o => { if (!o.isMesh) return; let x = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); x.applyMatrix4(o.matrixWorld);
+  g.traverse(o => { if (!o.isMesh) return; for (let q = o; q && q !== g; q = q.parent) if (!q.visible) return; let x = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); x.applyMatrix4(o.matrixWorld);
     for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k)) x.deleteAttribute(k);
     if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); x.clearGroups();
     if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(x) });

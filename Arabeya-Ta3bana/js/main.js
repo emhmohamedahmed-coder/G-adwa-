@@ -115,7 +115,7 @@ const GEARS=[0,4.2,8.5,13.5,99];
 function newPlayer(ci){
   if(P&&P.mesh)scene.remove(P.mesh.g);const c=CARS[ci];
   const vg=buildVehicle(c.type,c.paint,{worn:.7,seed:2});const mesh=carInfo(vg,true);addCockpit(vg,c.type);Object.assign(mesh,{eye:vg.userData.eye,cockpit:vg.userData.cockpit,cwheel:vg.userData.cockpitWheel,needles:vg.userData.needles,mirrorGlass:vg.userData.mirrorGlass,beads:vg.userData.beads});
-  mesh.body.children.forEach(o=>{if(o.isMesh&&o.material===MAT.glass()){o.material=o.material.clone();mesh.glassMat=o.material}});if(mesh.mirrorGlass){mesh.mirrorGlass.material.map=mirrorRT.texture;mesh.mirrorGlass.material.color.set(0xffffff);mesh.mirrorGlass.material.needsUpdate=true}
+  mesh.body.children.forEach(o=>{if(o.isMesh&&o.material===MAT.glass()){o.material=o.material.clone();mesh.glassMat=o.material}if(o.isMesh&&o.material===MAT.tail()){mesh.tailMat=mesh.tailMat||o.material.clone();o.material=mesh.tailMat}});if(mesh.mirrorGlass){mesh.mirrorGlass.material.map=mirrorRT.texture;mesh.mirrorGlass.material.color.set(0xffffff);mesh.mirrorGlass.material.needsUpdate=true}
   P={car:c,ci,mesh,x:6.25,z:-4,h:0,v:0,fuel:rnd(5,8),temp:25,money:START_MONEY,dist:0,engine:true,fault:null,spare:true,recur:null,target:null,
      nextFault:0,crashCd:0,bounce:0,bv:0,lastZ:-4,lastZ0:-4,towed:0,rpm:0,thr:0,gear:1,
      stats:{faults:0,pushes:0,tows:0,spent:0,crashes:0,hits:0,repairs:0},push:null};
@@ -396,7 +396,7 @@ function hud(){
   $('#hMoney').textContent=fmt(Math.max(0,P.money));$('#hKm').textContent=fmt2(P.dist/1000);
   const fu=P.fuel/P.car.tank,fe=$('#hFuel');fe.style.width=(fu*100)+'%';fe.classList.toggle('lo',fu<.15);
   const te=$('#hTemp'),tp=(P.temp-25)/75;te.style.width=(tp*100)+'%';te.classList.toggle('lo',tp>.75);
-  $('#hSpd').textContent=fmt(Math.abs(P.v)*3.6);$('#hGear').textContent=P.engine?(P.v<.4?'N':'سرعة '+fmt(P.gear)):'طافية';$('#hRpm').style.width=clamp(P.rpm/P.car.redline,0,1)*100+'%';
+  if(P.mesh.tailMat)P.mesh.tailMat.emissiveIntensity=K.brake&&state==='drive'?3.2:.5;$('#hSpd').textContent=fmt(Math.abs(P.v)*3.6);$('#hGear').textContent=P.engine?(P.v<.4?'N':'سرعة '+fmt(P.gear)):'طافية';$('#hRpm').style.width=clamp(P.rpm/P.car.redline,0,1)*100+'%';
   const tg=$('#tgt');if(P.target&&state==='drive'){tg.hidden=false;tg.textContent=`رايح ${SHOP[P.target.type].n} · ${fmt(Math.max(0,P.z-P.target.z))} م`}else tg.hidden=true;
   let a=null;
   if(state==='drive'){
