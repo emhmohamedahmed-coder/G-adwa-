@@ -925,7 +925,7 @@ function separateTraffic(){
 function collide(){resolvePlayer(true)}
 
 // زرار الجودة
-window.__g={get cam(){return cam},get CITY(){return CITY},get KIDS(){return KIDS},startKids,get MIS(){return MIS},newMission,turnInto,stationMenu,foodMenu,carWash,needAction,get WASHv(){return WASH},get POL(){return POLICE&&POLICE.phase},ffTalk(){if(POLICE){POLICE.phase="talk";POLICE.t=5}},get AMBp(){return AMB&&AMB.phase},get EVv(){return EV},get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+window.__g={get cam(){return cam},get scene(){return scene},get mem(){return renderer.info.memory},get progs(){return renderer.info.programs.length},get CITY(){return CITY},get KIDS(){return KIDS},startKids,get MIS(){return MIS},newMission,turnInto,stationMenu,foodMenu,carWash,needAction,get WASHv(){return WASH},get POL(){return POLICE&&POLICE.phase},ffTalk(){if(POLICE){POLICE.phase="talk";POLICE.t=5}},get AMBp(){return AMB&&AMB.phase},get EVv(){return EV},get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 v3bind({getP:()=>P,getState:()=>state,K,KEYS,ensure:ensureSegments,shout,W,TR,getS:()=>S});
 window.__controlsTest={
   getYaw:()=>P?P.h:0,
@@ -978,14 +978,26 @@ $('#camB').onclick=toggleCam;
 const mirrorRT=new THREE.WebGLRenderTarget(384,128),mcam=new THREE.PerspectiveCamera(42,3,.3,160);
 function placeMirrorCam(){const h=P.h,c=Math.cos(h),s=Math.sin(h);mcam.position.set(P.x+s*(P.L*.35),1.55,P.z+c*(P.L*.35));mcam.lookAt(P.x+s*40,1.1,P.z+c*40)}
 let mirFrame=0;
-function renderFrame(){const showMir=P&&S.mirror&&['drive','stalled','dialog','paused'].includes(state)&&!(R&&R.inBay);
+// --- القص اليدوي: الشيدر بيلوي الدنيا فالقص بتاع three.js مش شغال، فبنحسب مكان كل حتة بعد اللفة ونخفي اللي برّه الكاميرا ---
+const FR=new THREE.Frustum(),FM=new THREE.Matrix4(),SPH=new THREE.Sphere(),_v=new THREE.Vector3();
+function seen(c,r,maxD){const dz=Math.min(0,c.z-CURVE.z.value),d2=dz*dz;SPH.center.set(c.x+CURVE.x.value*d2,c.y+CURVE.y.value*d2,c.z);SPH.radius=r;
+  if(maxD&&SPH.center.distanceToSquared(FRpos)>(maxD+r)*(maxD+r))return false;return FR.intersectsSphere(SPH)}
+const FRpos=new THREE.Vector3(),HID=[];function uncull(){for(const o of HID)o.visible=true;HID.length=0}
+function cullFor(camera,maxD){camera.updateMatrixWorld();FM.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);FR.setFromProjectionMatrix(FM);FRpos.setFromMatrixPosition(camera.matrixWorld);
+  for(const g of W.segs.values()){if(!g)continue;for(const o of g.children){let u=o.userData.cs;
+      if(!u){if(o.isMesh&&o.geometry){if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();o.updateWorldMatrix(true,false);const s=o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld);u=o.userData.cs={c:s.center,r:s.radius+1}}
+        else{o.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(o),s=b.getBoundingSphere(new THREE.Sphere());u=o.userData.cs={c:s.center,r:(isFinite(s.radius)?s.radius:20)+1}}}
+      if(o.visible&&!seen(u.c,u.r,maxD)){o.visible=false;HID.push(o)}}}
+  const dyn=(gr,r)=>{if(!gr||!gr.visible)return;_v.copy(gr.position);_v.y+=1;if(!seen(_v,r,maxD||140)){gr.visible=false;HID.push(gr)}};
+  for(const t of TR)if(!t.off)dyn(t.g,(t.L||4)*.7+1);for(const p of PEDS)if(p.mode!=='riding'&&p.mode!=='board')dyn(p.g,1.5);for(const b of BEG)dyn(b.g,1.5)}
+function renderFrame(){renderer.info.autoReset=false;renderer.info.reset();const showMir=P&&S.mirror&&['drive','stalled','dialog','paused'].includes(state)&&!(R&&R.inBay);
   const W=innerWidth,H=innerHeight;
-  draw();renderer.shadowMap.autoUpdate=false;
-  if(showMir){placeMirrorCam();mirFrame++;
-    if(inside){if(QUALITY>=1||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();P.mesh.g.visible=false;renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);renderer.setRenderTarget(null);P.mesh.g.visible=true}}}
+  mirFrame++;renderer.shadowMap.autoUpdate=QUALITY>=2||mirFrame%2===0;cullFor(cam,0);draw();uncull();renderer.shadowMap.autoUpdate=false;
+  if(showMir){placeMirrorCam();
+    if(inside){if(QUALITY>=2||mirFrame%2===0){mcam.aspect=3;mcam.updateProjectionMatrix();cullFor(mcam,QUALITY>=2?110:75);P.mesh.g.visible=false;renderer.setRenderTarget(mirrorRT);renderer.render(scene,mcam);uncull();renderer.setRenderTarget(null);P.mesh.g.visible=true}}}
   const f=$('#mirrorF');
   if(showMir&&!inside){let mw=Math.min(W*.2,220),x=(W-mw)/2,top=isTouch?62:64;const hb=[...$('#hud').children].filter(e=>e.offsetWidth).map(e=>e.getBoundingClientRect()),hl=hb.length?Math.min(...hb.map(r=>r.left)):W,cb=$('#camB').getBoundingClientRect(),gap=hl-cb.right-14;if(gap>=130){mw=Math.min(mw,gap-8);x=cb.right+7+(gap-mw)/2;top=8}const mh=mw*.3,y=H-mh-top;
-    mcam.aspect=mw/mh;mcam.updateProjectionMatrix();renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);P.mesh.g.visible=false;renderer.render(scene,mcam);P.mesh.g.visible=true;renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
+    mcam.aspect=mw/mh;mcam.updateProjectionMatrix();cullFor(mcam,QUALITY>=2?110:75);renderer.setScissorTest(true);renderer.setScissor(x,y,mw,mh);renderer.setViewport(x,y,mw,mh);P.mesh.g.visible=false;renderer.render(scene,mcam);uncull();P.mesh.g.visible=true;renderer.setScissorTest(false);renderer.setViewport(0,0,W,H);
     if(f.hidden)f.hidden=false;f.style.cssText=`left:${x-4}px;top:${H-y-mh-4}px;width:${mw+8}px;height:${mh+8}px`}
   else if(!f.hidden)f.hidden=true;
   renderer.shadowMap.autoUpdate=true}

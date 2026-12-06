@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// بندمج الحمولة (بطيخ/أقفاص/برتقان) في كام قطعة بس عشان الموبايل مايهنجش
+function mergeCargo(g, list) { const by = new Map(); for (const o of list) { o.updateMatrix(); const k = o.material; if (!by.has(k)) by.set(k, []); by.get(k).push(o.geometry.clone().applyMatrix4(o.matrix)); g.remove(o) }
+  for (const [m, gs] of by) { const mg = new THREE.Mesh(mergeGeometries(gs, false), m); mg.castShadow = true; g.add(mg) } }
 
 const ri = (a, b) => Math.floor(a + Math.random() * (b - a + 1)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SRC = {};
@@ -91,9 +95,12 @@ export function buildCart(kind) {
   const ppl = (look, kindP = 'man') => { const p = makePerson(kindP, look); g.add(p); people.push(p); return p };
   const drv = ppl({ top: pick(['#e8e6df', '#d9cfc0', '#9b8a6a']), bottom: pick(['#2d3340', '#3a4a6b']) }); drv.userData.pose = 'sitcart'; drv.userData.reins = 1; drv.position.set(0, .82, -.35);
   // الكارو شايلة فاكهة بس (من غير ركاب): الحمار شايل بطيخ، الحصان شايل أقفاص فاكهة
+  const cargo0 = g.children.length;
   if (kind === 'horse') { for (let i = 0; i < 6; i++) { const cr = bx(g, .5, .3, .45, crateM, (i % 2 - .5) * .56, .99 + Math.floor(i / 4) * .31, .05 + (i % 3) * .5); for (let k = 0; k < 6; k++) { const o = new THREE.Mesh(orangeG, pick(fruitMs)); o.position.set(cr.position.x + rnd(-.18, .18), cr.position.y + .17, cr.position.z + rnd(-.15, .15)); g.add(o) } } }
   let walker = null;
-  if (kind === 'donkey') { for (let i = 0; i < 16; i++) { const o = new THREE.Mesh(melonG, melonM); o.scale.set(1, .85, 1.25); o.rotation.y = rnd(0, 3); o.position.set(((i % 4) - 1.5) * .3, 1.0 + Math.floor(i / 8) * .26, -.15 + (Math.floor(i / 4) % 2) * .55 + (i >= 8 ? .25 : 0)); o.castShadow = true; g.add(o) }
+  if (kind === 'donkey') { for (let i = 0; i < 16; i++) { const o = new THREE.Mesh(melonG, melonM); o.scale.set(1, .85, 1.25); o.rotation.y = rnd(0, 3); o.position.set(((i % 4) - 1.5) * .3, 1.0 + Math.floor(i / 8) * .26, -.15 + (Math.floor(i / 4) % 2) * .55 + (i >= 8 ? .25 : 0)); o.castShadow = true; g.add(o) } }
+  { const cg = g.children.slice(cargo0).filter(o => o.isMesh && !o.isSkinnedMesh); if (cg.length > 1) mergeCargo(g, cg) }
+  if (kind === 'donkey') {
     drv.visible = false; walker = ppl({ top: pick(['#b7a27c', '#9aa3a8', '#d9d2c0']), bottom: '#b7a27c' }); walker.position.set(.95, 0, -1.6); setAnim(walker, 'walk', .8) }
   g.userData = { animal, people, walker, L: kind === 'horse' ? 5 : 4.4, W: 1.6 };
   g.userData.update = (dt, v, near) => { const a = animal.userData; const want = v > .2 ? a.A.Walk : a.A.Idle; if (a.cur !== want) { want.reset().play(); a.cur.crossFadeTo(want, .3, false); a.cur = want } want.timeScale = v > .2 ? clamp(v / 1.6, .5, 1.6) : 1;
