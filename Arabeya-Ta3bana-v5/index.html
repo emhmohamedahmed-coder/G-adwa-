@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Lalezar&display=swap" rel="stylesheet">
 <style>[hidden]{display:none!important}*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;overflow:hidden;background:#e6d3ad;color:#25170c;font:16px/1.5 Cairo,Tahoma,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}button{font:inherit;color:inherit}#needs{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 58px);left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:10px;padding:3px 10px;pointer-events:none;font-size:13px}#needs span{display:flex;align-items:center;gap:4px}#needs i{display:block;width:38px;height:6px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden}#needs em{display:block;height:100%;background:#3fbf6a}#needs .lo em{background:#ff3b4f}#needs .lo{animation:blink .8s steps(2) infinite}
+#thirstV{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 1.2s;background:radial-gradient(ellipse at center,rgba(255,240,200,0) 45%,rgba(120,80,20,.45) 100%)}
 #tunDim{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 60%,rgba(40,25,5,.15),rgba(10,6,2,.85));opacity:0;pointer-events:none;z-index:2;transition:opacity .8s}
 #fclk{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;transition:background .6s}#fclk[hidden]{display:none}#fclk .fc{text-align:center;transition:opacity .4s}#fclk svg{width:min(40vw,180px);height:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5))}#fclk p{color:#fff;font:22px Lalezar,Cairo,sans-serif;margin:10px 0 0}
 #toasts{top:calc(max(10px,env(safe-area-inset-top)) + 88px)!important}
@@ -46,7 +47,7 @@
 </div>
 <div id="spd" class="sign" hidden><b id="hSpd">0</b><small>كم/س</small><span id="hGear"></span><i class="rpm"><em id="hRpm"></em></i></div>
 <div id="tgt" class="sign" hidden></div>
-<div id="needs" class="sign"></div><div id="tunDim"></div>
+<div id="needs" class="sign"></div><div id="tunDim"></div><div id="thirstV"></div>
 <div id="toasts"></div>
 
 <style>

@@ -344,7 +344,7 @@ function updNeeds(dt){if(!P||!P.need)return;const N=P.need;if(state==='menu'||st
   P.dirt=Math.min(1,(P.dirt||0)+Math.abs(P.v)*dt/9000*(W.isHW(P.z)?1.6:1));if(Math.random()<dt*.5)applyDirt();
   const el=$('#needs');if(el&&Math.random()<dt*4)el.innerHTML=Object.keys(NEEDN).map(k=>`<span class="${N[k]<.2?'lo':''}">${NEEDN[k]}<i><em style="width:${N[k]*100|0}%"></em></i></span>`).join('');
   P.needT=(P.needT||0)-dt;if(P.needT<0){P.needT=25;if(N.drink<.2)shout('💧 السواق عطشان.. دوّر على كشك','bad');else if(N.food<.2)shout('🍽️ السواق جعان.. فيه عربية فول أو كشري قريب؟','bad');else if(N.wc<.2)shout('🚻 محتاج حمام ضروري.. أقرب بنزينة!','bad')}
-  const cv=$('#cv');if(cv)cv.style.filter=N.drink<.12?`blur(${(1+Math.sin(T*2))*.8}px)`:'';if(N.wc<.12&&state==='drive')shake=Math.max(shake,.12);
+  {const tv=$('#thirstV');if(tv){const on=N.drink<.12;if(tv._on!==on){tv._on=on;tv.style.opacity=on?1:0}}} // بدل البلور (كان بيهنّج الموبايل)if(N.wc<.12&&state==='drive')shake=Math.max(shake,.12);
   if(state==='drive'){for(const k of ['food','drink','wc'])if(N[k]<=0){N[k]=k==='wc'?1:.35;const msg={food:'أغمى عليك من الجوع 😵 — الناس فوقّوك وجابولك عيش وفول (٥٠ ج)',drink:'دُخت من العطش 🥵 — واحد إداك إزازة مية (٢٠ ج)',wc:'ماقدرتش تستحمل 😳 — اضطريت توقف وتجري على أقرب جامع'}[k];
       P.v=0;fade(msg,()=>{pay(k==='food'?50:k==='drink'?20:0);addClock&&addClock(20)},2200);break}}}
 function addClock(min){try{window.__v3addMin&&window.__v3addMin(min)}catch(e){}}

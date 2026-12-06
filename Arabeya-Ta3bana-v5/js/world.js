@@ -438,8 +438,11 @@ export function ensureSegments(pz) {
   if (!GROUND) { GROUND = new THREE.Mesh(new THREE.PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9c8664, roughness: 1 })); GROUND.position.y = -9.45; GROUND.receiveShadow = false; scene.add(GROUND) }
   GROUND.position.z = pz;
   const ci = Math.floor(-pz / SEG), back = W.back ? AHEAD : 3, fwd = W.back ? 3 : AHEAD;
-  while (W.genNext <= ci + fwd) { W.segs.set(W.genNext, buildSeg(W.genNext)); W.genNext++ }
-  for (let i = ci - back; i <= ci + fwd; i++) if (!W.segs.has(i) && i >= -2) W.segs.set(i, buildSeg(i));
+  if (W.genNext < ci - back) W.genNext = ci - back; // بعد الونش: مانبنيش كل الشوارع اللي اتشالت فوقها
+  { let n = 0; while (W.genNext <= ci + fwd && (n < 2 || W.genNext <= ci + 1)) { W.segs.set(W.genNext, buildSeg(W.genNext)); W.genNext++; n++ } }
+  // بنبني أقرب حتت الأول، وبحد أقصى حتتين في الفريم عشان مايهنّجش (إلا اللي انت واقف فيها)
+  { let built = 0; const order = []; for (let i = ci - back; i <= ci + fwd; i++) if (!W.segs.has(i) && i >= -2) order.push(i); order.sort((a, b) => Math.abs(a - ci) - Math.abs(b - ci));
+    for (const i of order) { if (built >= 2 && Math.abs(i - ci) > 1) break; W.segs.set(i, buildSeg(i)); built++ } }
   for (const [i, g] of W.segs) if ((i < ci - back - 1 || i > ci + fwd + 1) && W.keepSeg !== i) { scene.remove(g); dispose(g); W.segs.delete(i) }
   const live = s => W.segs.has(s.seg) || s.seg === W.keepSeg; W.foods = W.foods.filter(live); W.shops = W.shops.filter(live); W.bumps = W.bumps.filter(live); W.holes = W.holes.filter(live); W.solids = W.solids.filter(live); W.blocks = W.blocks.filter(live); W.lights = W.lights.filter(live); W.uturns = W.uturns.filter(live);
 }
