@@ -1,0 +1,12 @@
+عربية تعبانة — مصادر الملفات المجانية
+- موديلات الناس: Animated Human / Animated Woman من Quaternius — رخصة CC0
+- الخامات (أسفلت، رصيف، محارة، رولّا، صاج): Poly Haven — رخصة CC0
+- الأصوات (ماتور، كلاكس، كبوت، أبواب، مارش): PSX Style Cars من GGBotNet — رخصة CC0
+- مكتبة الثري دي: three.js — رخصة MIT
+- العربيات والشارع متبنيين بالكود.
+
+Animals (Donkey, Horse): Quaternius — Ultimate Animated Animal Pack, CC0 (quaternius.com)
+Engine sounds (engine_idle, engine_high): generated with ElevenLabs Sound Effects on the owner's account.
+N8AO (ambient occlusion) by N8python — MIT; postprocessing by vanruesc — Zlib. Loaded from jsDelivr.
+
+Engine sounds engine_main.mp3 / engine_rev.mp3: from pmndrs/racing-game (MIT License) https://github.com/pmndrs/racing-game
