@@ -878,7 +878,7 @@ addEventListener('blur',()=>{for(const k in K)K[k]=0;hornOff()});
 
 // التحميل
 Promise.race([Promise.all([document.fonts.load('40px Lalezar'),document.fonts.load('20px Cairo')]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})
-  .then(()=>loadPeople(p=>{$('#ldBar').style.width=Math.round(p*90)+'%'}))
+  .then(()=>{const slow=setTimeout(()=>{$('#ldT').textContent='النت بطيء شوية.. لسه بنحمّل (حوالي ٤ ميجا)'},12000);return loadPeople(p=>{$('#ldBar').style.width=Math.round(5+p*85)+'%'}).finally(()=>clearTimeout(slow))})
   .then(()=>{menu();return loadTexturesReady()})
   .then(()=>{$('#ldBar').style.width='100%';$('#loading').hidden=true;requestAnimationFrame(loop)})
   .catch(e=>{$('#ldT').textContent='حصلت مشكلة في التحميل.. اعمل تحديث للصفحة';console.error(e)});

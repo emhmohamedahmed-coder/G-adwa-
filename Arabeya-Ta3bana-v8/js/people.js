@@ -7,8 +7,12 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const ri = (a, b) => Math.floor(a + Math.random() * (b - a + 1)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SRC = {};
 export function loadPeople(onProg) {
-  const L = new GLTFLoader(); let n = 0; const files = [['people', 'animated_man'], ['people', 'animated_woman'], ['animals', 'donkey'], ['animals', 'horse']];
-  return Promise.all(files.map(([d, f]) => new Promise((res, rej) => L.load(`assets/${d}/${f}.json`, g => { SRC[f] = g; onProg && onProg(++n / files.length); res() }, undefined, rej))));
+  // ملفات GLB صغيرة (اتشال منها الحركات اللي مش مستخدمة) + عدّاد بالبايت + إعادة محاولة لو النت قطع
+  const L = new GLTFLoader(), files = [['people', 'animated_man', 1334332], ['people', 'animated_woman', 837220], ['animals', 'donkey', 1018652], ['animals', 'horse', 1039296]];
+  const tot = files.reduce((s, f) => s + f[2], 0), got = {}, prog = () => onProg && onProg(Object.values(got).reduce((s, v) => s + v, 0) / tot);
+  const one = ([d, f, sz], tries = 0) => new Promise((res, rej) => L.load(`assets/${d}/${f}.glb`, g => { SRC[f] = g; got[f] = sz; prog(); res() },
+    e => { got[f] = Math.min(sz, e.loaded || 0); prog() }, err => tries < 2 ? setTimeout(() => one([d, f, sz], tries + 1).then(res, rej), 800) : rej(err)));
+  return Promise.all(files.map(f => one(f)));
 }
 export const SKIN = ['#c08a5e', '#a8744f', '#d4a27a', '#8d5a3b', '#b98058', '#9c6a48'], HAIR = ['#1d1712', '#2b211a', '#6e6a66', '#3a2c22', '#bdb8b0'],
   SHIRT = ['#e8e6df', '#8fb0cf', '#6d7f8c', '#9b3b32', '#4a5d3f', '#cbb994', '#3d4a63', '#d9cfc0', '#7a4f5c', '#b7a27c'], PANT = ['#2d3340', '#46505e', '#5c4c3d', '#2a2a2a', '#6b6656', '#3b4656'],
