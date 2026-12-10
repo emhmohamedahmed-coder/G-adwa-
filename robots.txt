@@ -1,3 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /Arabeya-Ta3bana-v3/
+Disallow: /Arabeya-Ta3bana-v4/
+Disallow: /Arabeya-Ta3bana-v5/
+Disallow: /Arabeya-Ta3bana-v6/
+Disallow: /Arabeya-Ta3bana-v7/
+Disallow: /Arabeya-Ta3bana-v8/
 Sitemap: https://www.g-adwa.com/sitemap.xml
