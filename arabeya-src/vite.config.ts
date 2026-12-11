@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   base: './',
   build: {
-    outDir: '../Arabeya-Ta3bana-v9',
+    outDir: '../Arabeya-Ta3bana',
     emptyOutDir: true,
     target: 'es2022',
     chunkSizeWarningLimit: 900,

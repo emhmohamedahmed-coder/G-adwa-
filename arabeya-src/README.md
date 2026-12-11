@@ -11,7 +11,7 @@ cd arabeya-src
 npm install
 npm run dev        # سيرفر تطوير على localhost
 npm test           # اختبارات منطق اللعبة (vitest)
-npm run build      # فحص الأنواع + بناء النسخة النهائية في ../Arabeya-Ta3bana-v9
+npm run build      # فحص الأنواع + بناء النسخة النهائية في ../Arabeya-Ta3bana (اللينك العام على الموقع)
 ```
 
 النسخة المبنية ملفات ثابتة (HTML/JS/CSS) وبتشتغل على GitHub Pages زي ما هي.

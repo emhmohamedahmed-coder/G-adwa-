@@ -6,4 +6,4 @@
 - `g-adwa-sim.html` محاكي الاستثمار، `Coffe-Shop.html` لعبة قهوة المعلّم
 - `Cap-machine-3d.html` مجسم 3D، `Medical_Analysis.html` بحث مناقصات نوبكو
 - كود AdSense موجود فقط في صفحات المحتوى (وليس صفحات الأدوات/الألعاب)
-- `Arabeya-Ta3bana-v9/` عربية تعبانة V9 (نسخة مبنية) — الكود المصدري بـ TypeScript في `arabeya-src/` (اقرأ `arabeya-src/README.md`)
+- `Arabeya-Ta3bana/` عربية تعبانة V9 (نسخة مبنية، ده اللينك العام) — الكود المصدري بـ TypeScript في `arabeya-src/` (اقرأ `arabeya-src/README.md`)
