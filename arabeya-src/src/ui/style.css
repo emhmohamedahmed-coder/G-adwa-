@@ -104,3 +104,4 @@ button.ghost{background:#fff;border:2px solid var(--ink);border-radius:12px;padd
 .settings select{font:inherit;border:2px solid var(--ink);border-radius:8px;padding:2px 6px;background:#fff}
 
 @media (max-height:480px){.pill b{font-size:15px}.pill{padding:1px 8px}.speedo b{font-size:24px}.tc{width:64px;height:64px}.tc.gas{width:74px;height:74px}.card,.menuCard{padding:10px 14px}.carGrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.logo{font-size:36px}}
+.ver{display:inline-block;margin:6px 0 0;padding:0 10px;background:var(--grn);color:#fff;border:2px solid var(--ink);border-radius:999px;font-weight:800;font-size:13px}
