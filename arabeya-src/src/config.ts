@@ -42,7 +42,9 @@ export const CARS: CarDef[] = [
   {id:'suzuki', n:'سوزوكي فان', yr:1999, d:'خفيفة وبتشيل.. وماتورها تحت الكرسي', type:'suzuki', paint:0xeeeeea,
    top:21, acc:4.8, rel:.66, tank:40, cons:.7, weight:.85, parts:1.05, heat:1.05, idle:900, redline:6000},
   {id:'pickup', n:'نص نقل', yr:1992, d:'تقيلة وبتستحمل.. بس الزقة فيها عذاب', type:'pickup', paint:0x2f5d8c,
-   top:18, acc:3.8, rel:.7, tank:55, cons:.95, weight:1.35, parts:1.1, heat:.95, idle:760, redline:4600}
+   top:18, acc:3.8, rel:.7, tank:55, cons:.95, weight:1.35, parts:1.1, heat:.95, idle:760, redline:4600},
+  {id:'sport', n:'عربية سبور حديثة', yr:2024, d:'جاية من الخليج هدية.. سريعة ونضيفة، بس أي قطعة فيها بتمن عربية', type:'sport', paint:0xb0121a,
+   top:31, acc:7.2, rel:.9, tank:60, cons:.95, weight:.9, parts:2.4, heat:.9, idle:850, redline:7200}
 ];
 
 export const SHOP: Record<string, ShopDef> = {

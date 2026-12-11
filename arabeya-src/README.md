@@ -41,3 +41,6 @@ npm run build   # فحص الأنواع + الاختبارات + بناء الن
 - مجسمات ممسوحة ضوئيًا (CC0، Poly Haven) في الشوارع: كراسي قهوة بلاستيك وترابيزات، صناديق خشب وكرتون، صناديق وأكياس زبالة، علب كهربا، براميل، وعربيات متغطية راكنة. اتصغّرت لـ ١٫٧ ميجا (WebP 512 + تبسيط).
 - عربيات بشكل حقيقي (`src/realcars.ts`): إزاز مايل، أقواس عجل، طلا لامع، كروم وفوانيس — بنفس نسب V9. الشكل القديم: `localStorage.ta3bana_cars = 'v9'` أو `'v8'`.
 - شجر طبيعي بخامة ورق بدل البلورات.
+
+## V11.1
+- First real 3D car model (CC-BY "Car Concept") as «عربية سبور حديثة», plus generic GLB car loader (`src/glbcars.ts`): drop a `.glb` in `public/assets/cars/` and add an entry to `GLB_CARS`.

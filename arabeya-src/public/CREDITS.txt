@@ -16,3 +16,8 @@ Props (CC0, Poly Haven — https://polyhaven.com): plastic_monobloc_chair_01,
 round_wooden_table_01, cardboard_box_01, wooden_crate_01, metal_trash_can, trashbag,
 utility_box_01, power_box_01, barrel_03, covered_car. Textures resized to 512px WebP.
 Sky HDRI (CC0, Poly Haven): kloofendal_43d_clear_puresky (1k HDR + 2k tonemapped JPG).
+
+V11.1 — real car model
+- "Car Concept" (assets/cars/sport.glb) — by Eric Chadwick / Darmstadt Graphics Group, based on a CC0 model by Unity Fan.
+  License: CC-BY 4.0 — https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+  Modified: logos/plate/wipers removed, simplified, textures compressed, recoloured in game.

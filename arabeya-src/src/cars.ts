@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Dict } from './types';
 import { buildV9, V9_TYPES } from './v9cars';
 import { buildReal, REAL_TYPES } from './realcars';
+import { hasGlb, buildGlb } from './glbcars';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -384,6 +385,8 @@ export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3
 // شكل العربيات: real (الافتراضي، V11) — ولو حد عايز شكل تاني: localStorage ta3bana_cars = v9 أو v8
 let CAR_STYLE = 'real'; try { const v = localStorage.getItem('ta3bana_cars'); if (v === 'v8' || v === 'v9') CAR_STYLE = v } catch (e) {}
 export function buildVehicle(type?, color?, opt: Dict = {}) {
+  if (hasGlb(type)) return buildGlb(type, color, opt);
+  if (type === 'sport') type = 'lanos'; // لو ملف العربية الحقيقية ماتحمّلش
   if (CAR_STYLE === 'real' && REAL_TYPES.includes(type)) return buildReal(type, color, opt);
   if (CAR_STYLE === 'v9' && V9_TYPES.includes(type)) return buildV9(type, color, opt);
   switch (type) {
@@ -450,6 +453,7 @@ function radioTex() { if (_rad) return _rad; const c = document.createElement('c
   for (const [cx] of [[30], [226]] as any[]) { x.fillStyle = '#c8c8c8'; x.beginPath(); x.arc(cx, 42, 18, 0, 7); x.fill(); x.fillStyle = '#777'; x.beginPath(); x.arc(cx, 42, 8, 0, 7); x.fill() }
   for (let i = 0; i < 5; i++) { x.fillStyle = '#9a9a9a'; x.fillRect(74 + i * 23, 70, 18, 8) } _rad = new THREE.CanvasTexture(c); _rad.colorSpace = THREE.SRGBColorSpace; return _rad }
 export function addCockpit(g, type) {
+  if (g.userData.glb) return; // العربيات الحقيقية ليها تابلوه ودركسيون جوّاها
   const u = g.userData, e = u.eye, body = u.body, cw = u.cabW, [dc, fur, stk] = DASH[type] || DASH.fiat, ck = new THREE.Group(); body.add(ck);
   const dm = new THREE.MeshStandardMaterial({ color: dc, roughness: .62, map: vinylTex(), bumpMap: vinylTex(), bumpScale: .6 }), fm = new THREE.MeshStandardMaterial({ color: fur, roughness: 1, map: furTex() });
   const dz = e.z - .82, dy = e.y - .42;
