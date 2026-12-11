@@ -1,4 +1,4 @@
-import{A as e,S as t,s as n}from"./index-oYEiRzXm.js";import{n as r,t as i}from"./Pass-Va9DKgV6.js";var a={name:`OutputShader`,uniforms:{tDiffuse:{value:null},toneMappingExposure:{value:1}},vertexShader:`
+import{A as e,S as t,s as n}from"./index-DYZ0e1WF.js";import{n as r,t as i}from"./Pass-B6U9o5ea.js";var a={name:`OutputShader`,uniforms:{tDiffuse:{value:null},toneMappingExposure:{value:1}},vertexShader:`
 		precision highp float;
 
 		uniform mat4 modelViewMatrix;

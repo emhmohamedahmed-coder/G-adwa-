@@ -8,6 +8,7 @@ const AL=()=>W.mode==='alley',SWX=()=>AL()?5.1:8.8,pedY=x=>{const a=Math.abs(x);
 import { W, ensureSegments as ensureSeg, resetWorld, findShop as findShopW, lightState, lightPaint } from './world';
 import { buildVehicle, CAR_COLORS, flatten, addCockpit, MAT } from './cars';
 const PICK_COLORS=[null,0xe6dcc2,0xece9e0,0x1f1f22,0xb8302a,0x8a1c1c,0x2f4a3a,0x6f8f5a,0x3a4a6b,0x4a6f8f,0x8fb0c4,0xd9b44a,0xc46a2a,0x9a9a94,0x5a3a6b];let selColor=null;
+import { loadProps } from './props';
 import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT, buildCart, buildMoto, makeBeggar, updBeggar } from './people';
 import { AU, audioInit, engineSound, starterSound, hornOn, hornOff, farHorn, sirenOn, sirenOff, oneShot, sCrash, sThud, sBump, sClank, sWeld, sCash, sScreech, sCough, setMute, sBoing, sSadTrombone, sFanfare, sClank2, sWrench, sPump, setCrowd } from './audio';
 import { START_MONEY, FUEL_PRICE, SEG, AHEAD, SHARE_URL, HIT_ARREST_KMH, CARS, SHOP, FAULTS, L_HELP, L_HONK, L_CRASH, L_FAHL, L_OK, L_MECH } from './config';
@@ -886,7 +887,8 @@ addEventListener('blur',()=>{for(const k in K)K[k]=0;hornOff()});
 
 // التحميل
 Promise.race([Promise.all([document.fonts.load('40px Lalezar'),document.fonts.load('20px Cairo')]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})
-  .then(()=>{const slow=setTimeout(()=>{$('#ldT').textContent='النت بطيء شوية.. لسه بنحمّل (حوالي ٤ ميجا)'},12000);return loadPeople(p=>{$('#ldBar').style.width=Math.round(5+p*85)+'%'}).finally(()=>clearTimeout(slow))})
+  .then(()=>{const slow=setTimeout(()=>{$('#ldT').textContent='النت بطيء شوية.. لسه بنحمّل (حوالي ٨ ميجا)'},12000);return loadPeople(p=>{$('#ldBar').style.width=Math.round(5+p*85)+'%'}).finally(()=>clearTimeout(slow))})
+  .then(()=>loadProps(p=>{$('#ldBar').style.width=Math.round(90+p*8)+'%'}))
   .then(()=>{menu();return loadTexturesReady()})
   .then(()=>{$('#ldBar').style.width='100%';$('#loading').hidden=true;requestAnimationFrame(loop)})
   .catch(e=>{$('#ldT').textContent='حصلت مشكلة في التحميل.. اعمل تحديث للصفحة';console.error(e)});

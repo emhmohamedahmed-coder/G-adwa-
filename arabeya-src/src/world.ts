@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scene, pbr, tex, QUALITY } from './render';
 import { SEG, AHEAD, SHOP, OTHER } from './config';
 import { buildVehicle, flatten } from './cars';
+import { addProp, coveredCar } from './props';
 
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -35,8 +36,8 @@ const mats = {
   pole: () => std('pole', { color: 0x55534e, roughness: .6, metalness: .5 }),
   lamp: () => std('lamp', { color: 0xfff2c8, emissive: 0xffe6a8, emissiveIntensity: .25 }),
   trunk: () => std('trunk', { color: 0x5c4630, roughness: .95 }),
-  leaf: () => std('leaf', { color: 0x4f7536, roughness: .85, flatShading: true }),
-  leaf2: () => std('leaf2', { color: 0x67853f, roughness: .85, flatShading: true }),
+  leaf: () => M.leaf || (M.leaf = new THREE.MeshStandardMaterial({ color: 0x5d8a40, roughness: .9, map: leafTex(), bumpMap: leafTex(), bumpScale: 2.5 })),
+  leaf2: () => M.leaf2 || (M.leaf2 = new THREE.MeshStandardMaterial({ color: 0x7a9a4a, roughness: .9, map: leafTex(), bumpMap: leafTex(), bumpScale: 2.5 })),
   tank: () => std('tank', { color: 0x232323, roughness: .6 }),
   trash: () => std('trash', { color: 0x4a4438, roughness: 1, flatShading: true }),
   bulb: () => std('bulb', { color: 0xfff1c4, emissive: 0xffe9b0, emissiveIntensity: 1.6 }),
@@ -125,7 +126,16 @@ function mbox(w, h, d, tile = 3) { const k = [w, h, d, tile].map(v => v.toFixed(
   for (let i = 0; i < uv.count; i++) { const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); const su = nx > .5 ? d : w, sv = ny > .5 ? d : h; uv.setXY(i, uv.getX(i) * su / tile, uv.getY(i) * sv / tile) }
   if (Object.keys(boxCache).length > 400) for (const kk in boxCache) delete boxCache[kk];
   return boxCache[k] = g }
-const G = { box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 12), ico: new THREE.IcosahedronGeometry(1, 1), ico0: new THREE.IcosahedronGeometry(1, 0), tire: new THREE.TorusGeometry(.28, .11, 8, 16) };
+// شجر طبيعي: كورة ورق متكسّرة (مش بلورة) + خامة ورق
+function foliageGeo() { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + .16 * Math.sin(v.x * 5.1 + v.y * 2.3) * Math.cos(v.z * 4.7 - v.y * 3.1) + .08 * Math.sin(v.x * 11 + v.z * 9); v.multiplyScalar(n); p.setXYZ(i, v.x, v.y * .9, v.z) }
+  g.computeVertexNormals(); return g }
+let _leafT = null;
+function leafTex() { if (_leafT) return _leafT; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+  x.fillStyle = '#6f8f4f'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const l = 22 + Math.random() * 38; x.fillStyle = `hsl(${88 + Math.random() * 28},${30 + Math.random() * 25}%,${l}%)`; x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 4, 1.2 + Math.random() * 2.2, Math.random() * 3, 0, 7); x.fill() }
+  _leafT = new THREE.CanvasTexture(c); _leafT.colorSpace = THREE.SRGBColorSpace; _leafT.wrapS = _leafT.wrapT = THREE.RepeatWrapping; _leafT.repeat.set(2, 2); return _leafT }
+const G = { foliage: foliageGeo(), box: new THREE.BoxGeometry(1, 1, 1), plane: new THREE.PlaneGeometry(1, 1), cyl: new THREE.CylinderGeometry(.5, .5, 1, 12), ico: new THREE.IcosahedronGeometry(1, 1), ico0: new THREE.IcosahedronGeometry(1, 0), tire: new THREE.TorusGeometry(.28, .11, 8, 16) };
 
 // ---------- بناء قطعة شارع ----------
 export const W: Dict = { segs: new Map(), genNext: -2, shops: [], bumps: [], holes: [], lastShop: {}, keepSeg: null, solids: [], blocks: [], bridges: [], radars: [], lights: [], nextLight: 6, nextBridge: ri(14, 22) };
@@ -183,6 +193,38 @@ function brickMat() { if (_brick) return _brick; const c = document.createElemen
 function awningMat() { if (_awn.length < 5) { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'), col = pick(['#d7263d', '#1d6fb0', '#2f8f4e', '#e8a21a', '#7a3b8f']);
     for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#f4efe4' : col; x.fillRect(k * 16, 0, 16, 64) } x.fillStyle = 'rgba(0,0,0,.15)'; x.fillRect(0, 52, 128, 12);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({ map: t, roughness: .9, side: THREE.DoubleSide }); _awn.push(m); return m } return pick(_awn) }
+// ===== حياة الشارع بمجسمات حقيقية: كراسي قهوة، صناديق، زبالة، علب كهربا =====
+const CAFE = /كشري|فول|عصير|حلواني|مخبز/;
+function wallStuff(B, s, X, cz, w) {
+  const ry = -s * Math.PI / 2;
+  if (Math.random() < .3) addProp(B, 'utility_box_01', X - s * .27, .2, cz + rnd(-w / 2 + .6, w / 2 - .6), ry, 1);
+  if (Math.random() < .25) addProp(B, 'power_box_01', X - s * .02, 1.9, cz + rnd(-w / 2 + .5, w / 2 - .5), ry, 1);
+}
+function streetLife(B, s, X, cz, sw, name) {
+  const ry = -s * Math.PI / 2;
+  if (CAFE.test(name) && Math.random() < .75) {
+    // ترابيزات وكراسي بلاستيك على الرصيف
+    const n = ri(1, 2);
+    for (let k = 0; k < n; k++) {
+      const tx = s * 8.7, tz = cz + (n === 1 ? rnd(-.5, .5) : (k ? 1 : -1) * sw * .25);
+      addProp(B, 'round_wooden_table_01', tx, .2, tz, rnd(0, 6), .62, .76);
+      for (let c = 0; c < 3; c++) { const a = c * 2.1 + rnd(-.3, .3); addProp(B, 'plastic_monobloc_chair_01', tx + Math.cos(a) * .72, .2, tz + Math.sin(a) * .72, -a - Math.PI / 2 + rnd(-.3, .3), 1) }
+    }
+  } else if (Math.random() < .4) {
+    // صناديق كرتون وخشب جنب باب المحل
+    const bz = cz + rnd(-sw / 2 + .5, sw / 2 - .5), bx = X - s * .55;
+    addProp(B, 'cardboard_box_01', bx, .2, bz, rnd(0, 3), 1.2);
+    if (Math.random() < .6) addProp(B, 'cardboard_box_01', bx, .2 + .4, bz + rnd(-.05, .05), rnd(0, 3), 1.1);
+    if (Math.random() < .5) addProp(B, 'wooden_crate_01', bx - s * .1, .2, bz + .75, ry, 1);
+  }
+  if (Math.random() < .2) addProp(B, 'barrel_03', X - s * .5, .2, cz + rnd(-sw / 2, sw / 2), rnd(0, 6), 1);
+  wallStuff(B, s, X, cz, sw);
+}
+/** صناديق زبالة وأكياس على حرف الرصيف */
+function curbTrash(B, s, z, y = .2, cx = 7.95) {
+  if (Math.random() < .55) addProp(B, 'metal_trash_can', s * cx, y, z, Math.PI / 2 + (s < 0 ? Math.PI : 0), 1);
+  const n = ri(0, 4); for (let k = 0; k < n; k++) addProp(B, 'trashbag', s * (cx + rnd(-.2, .35)), y, z + rnd(-1.6, 1.6), rnd(0, 6), rnd(.8, 1.15));
+}
 function buildBuilding(B, s, cz, w, i, type) {
   B.add(G.plane, grimeMat(), s * 10.47, .95, cz, -s * Math.PI / 2, w, 1.5, 1);
   const X = s * 10.5, d = 10, fl = ri(3, 8), h = fl * 3.1, ci = ri(0, WALLS.length - 1), wm = wallMat(), WT = WALLS[ci], bays = Math.max(2, Math.round(w / 3.2)), bw = w / bays, wk = ri(0, 2);
@@ -236,8 +278,9 @@ function buildBuilding(B, s, cz, w, i, type) {
       if (Math.random() < .55) B.add(G.box, fabric(), X - s * .75, 2.95, cz, 0, 1.4, .05, sw, 0, s * -.25, pick([0xc8352c, 0x2f7a46, 0x2a5aa8, 0xe0a91c]));
       // بضاعة على الرصيف
       if (Math.random() < .4) for (let k = 0; k < 3; k++) { const bx = X - s * rnd(.7, 1.3), bz = cz + rnd(-sw / 2 + .4, sw / 2 - .4), fc = pick([0xe07a1f, 0x6a9a2a, 0xc8322a, 0xe8c840]);
-        B.add(mbox(.55, .32, .42, 1), mats.bench(), bx, .36, bz); for (let q = 0; q < 6; q++) B.add(G.ico, fabric(), bx + rnd(-.18, .18), .58, bz + rnd(-.13, .13), 0, .09, .09, .09, 0, 0, fc) }
-    } else { B.add(G.box, mats.wood(), X - s * .04, 1.25, cz + rnd(-w / 4, w / 4), 0, .1, 2.5, 1.3); B.add(G.box, mats.frame(), X - s * .03, 2.6, cz, 0, .1, .2, w * .9) }
+        if (!addProp(B, 'wooden_crate_01', bx, .2, bz, Math.PI / 2 + rnd(-.15, .15), .75, .9)) B.add(mbox(.55, .32, .42, 1), mats.bench(), bx, .36, bz); for (let q = 0; q < 6; q++) B.add(G.ico, fabric(), bx + rnd(-.16, .16), .55, bz + rnd(-.2, .2), 0, .085, .085, .085, 0, 0, fc) }
+      streetLife(B, s, X, cz, sw, o[0]);
+    } else { wallStuff(B, s, X, cz, w); B.add(G.box, mats.wood(), X - s * .04, 1.25, cz + rnd(-w / 4, w / 4), 0, .1, 2.5, 1.3); B.add(G.box, mats.frame(), X - s * .03, 2.6, cz, 0, .1, .2, w * .9) }
   }
   // الأدوار: شبابيك وبلكونات وتكييفات وغسيل
   for (let f = 1; f < fl; f++) { const y = f * 3.1 + 1.55;
@@ -274,7 +317,7 @@ function buildBridgeSeg(i, B, z0, zc) {
     for (let k = 0; k < 5; k++) { const h = rnd(3, 7.5), w = rnd(7, 13), x = s * rnd(17, 45), z = zc + rnd(-16, 16); B.add(mbox(w, h, w), wallMat(), x, h / 2 - 9, z, 0, 1, 1, 1, 0, 0, pick(WALLS)); B.add(G.box, mats.tank(), x + rnd(-2, 2), h - 8.6, z + rnd(-2, 2), 0, 1, .8, 1) }
     B.add(mbox(60, .4, SEG, 4), mats.medTop(), s * 37, -9.2, zc);
     for (const pz of [z0 - 4, z0 - 24]) B.add(G.box, mats.slab(), s * 4, -4.6, pz, 0, 1.4, 8.8, 1.4);
-    if (Math.random() < .5) { const tz = zc + rnd(-15, 15); for (let k = 0; k < 4; k++) B.add(G.ico, mats.leaf(), s * rnd(12, 16), rnd(-7, -5.5), tz + rnd(-2, 2), 0, rnd(1.5, 2.5), rnd(1, 1.6), rnd(1.5, 2.5)) }
+    if (Math.random() < .5) { const tz = zc + rnd(-15, 15); for (let k = 0; k < 4; k++) B.add(G.foliage, mats.leaf(), s * rnd(12, 16), rnd(-7, -5.5), tz + rnd(-2, 2), 0, rnd(1.5, 2.5), rnd(1, 1.6), rnd(1.5, 2.5)) }
   }
   B.add(mbox(14.4, 1.2, SEG, 3), mats.slab(), 0, -.65, zc);
   // عواميد تحت الكوبري (زي المونوريل): عمود في النص وكابولي عريض شايل البلاطة
@@ -383,13 +426,13 @@ function buildSeg(i) {
         B.add(mbox(.28, .22, p.len, 1.2), mats.curb(), s * 7.34, .11, p.z);
         addWall(i, s * 9.67, p.z, 2.53, p.len / 2, 'curb');
       }
-      B.add(mbox(2.9, .2, SEG, 1.6), mats.pave(), s * 8.95, .1, zc);
+      B.add(mbox(2.9, .2, SEG, 1.6), mats.pave(), s * 8.95, .1, zc); if (i >= 0 && Math.random() < .35) curbTrash(B, s, zc + rnd(-14, 14));
       for (const lz of [z0 - 8, z0 - 28]) { B.add(G.cyl, mats.pole(), s * 7.75, 2.9, lz, 0, .14, 5.8, .14); B.add(G.box, mats.pole(), s * 7.05, 5.75, lz, 0, 1.5, .08, .08); B.add(G.box, mats.lamp(), s * 6.4, 5.68, lz, 0, .45, .12, .28) }
       const wg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(s * 7.75, 5.6, z0 - 8), new THREE.Vector3(s * 7.75, 5.1, z0 - 18), new THREE.Vector3(s * 7.75, 5.6, z0 - 28), new THREE.Vector3(s * 7.75, 5.1, z0 - 38), new THREE.Vector3(s * 7.75, 5.6, z0 - 48)]);
       B.extra.push(new THREE.Line(wg, mats.wire()));
       if (Math.random() < .55) { let tz = zc + rnd(-15, 15); if (inGap(s, tz)) tz = zc + (tz > zc ? 16 : -16); if (!inGap(s, tz)) { B.add(G.cyl, mats.trunk(), s * 8.2, 1.1, tz, 0, .22, 2.2, .22);
-        for (let k = 0; k < 5; k++) B.add(G.ico, k % 2 ? mats.leaf() : mats.leaf2(), s * (8.2 + rnd(-.7, .7)), 2.6 + rnd(0, 1), tz + rnd(-.7, .7), Math.random() * 3, rnd(.7, 1.1), rnd(.6, .9), rnd(.7, 1.1)) } }
-      if (Math.random() < .3) for (let k = 0; k < ri(3, 6); k++) { const tz = zc + rnd(-18, 18); if (!inGap(s, tz)) B.add(G.ico0, mats.trash(), s * rnd(7.7, 8.5), .2, tz, Math.random() * 3, rnd(.25, .45), rnd(.15, .3), rnd(.25, .45)) }
+        for (let k = 0; k < 5; k++) B.add(G.foliage, k % 2 ? mats.leaf() : mats.leaf2(), s * (8.2 + rnd(-.7, .7)), 2.6 + rnd(0, 1), tz + rnd(-.7, .7), Math.random() * 3, rnd(.7, 1.1), rnd(.6, .9), rnd(.7, 1.1)) } }
+      if (Math.random() < .3) for (let k = 0; k < ri(3, 6); k++) { const tz = zc + rnd(-18, 18); if (!inGap(s, tz) && !addProp(B, 'trashbag', s * rnd(7.7, 8.5), .2, tz, Math.random() * 6, rnd(.8, 1.2))) B.add(G.ico0, mats.trash(), s * rnd(7.7, 8.5), .2, tz, Math.random() * 3, rnd(.25, .45), rnd(.15, .3), rnd(.25, .45)) }
       for (const it of items) { if (it.type === 'fuel') { buildStation(B, s, it.cz, it.w, i); continue } buildBuilding(B, s, it.cz, it.w, i, it.type) }
       if (s === 1 && Math.random() < .3) { let kz = zc + rnd(-12, 12); if (!inGap(1, kz)) { B.add(mbox(1.5, 2.1, 1.8, 1), mats.kiosk(), 8.9, 1.15, kz); W.foods.push({ z: kz, kind: 'kiosk', name: 'الكشك', seg: i }); B.add(mbox(1.9, .06, 2.2, 1.5), mats.iron(), 8.6, 2.25, kz, 0, 1, 1, 1, 0, -.15);
         const ks = new THREE.Mesh(G.plane, signMat('كشك', '#ffc928', '#25170c')); ks.scale.set(.9, .35, 1); ks.position.set(8.12, 1.85, kz - .2); ks.rotation.y = -Math.PI / 2; B.extra.push(ks) } }
@@ -407,7 +450,7 @@ function buildSeg(i) {
   const grp = B.build(QUALITY >= 1);
   // عربيات راكنة في الناحية التانية (وشها في اتجاه السير بتاعها)
   const parked = [];
-  for (let k = 0; k < (isBridge || isHW || isTun || isX ? 0 : ri(0, 2)); k++) { const tp = parkedTpl(), u = tp.u, c = tp.m.clone(); c.userData.shared = 1;
+  for (let k = 0; k < (isBridge || isHW || isTun || isX ? 0 : ri(0, 2)); k++) { const cv = Math.random() < .18 ? coveredCar() : null; const tp = cv ? { u: { L: cv.L, W: cv.W }, m: null } : parkedTpl(), u = tp.u, c = cv ? cv.g : tp.m.clone(); c.userData.shared = 1;
     const x = -(7.16 - u.W / 2); let z = zc + rnd(-15, 15), g = 0; while (g++ < 8 && parked.some(p => Math.abs(p - z) < u.L + .7)) z = zc + rnd(-15, 15); parked.push(z);
     c.position.set(x, 0, z); c.rotation.y = Math.PI; grp.add(c); W.solids.push({ x, z, L: u.L, W: u.W, seg: i }) }
   grp.traverse((o: any) => { if (o.isMesh) o.frustumCulled = false }); scene.add(grp); return grp;
@@ -450,7 +493,7 @@ function buildCrossSeg(i, B, z0, zc, kd) {
     const isl = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, .3, 40), std('sqCurb', { color: 0xe0dccf, roughness: .7 })); isl.position.set(0, .15, zc); B.extra.push(isl);
     const gr = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, .34, 40), std('grass', { color: 0x4f8a3a, roughness: 1 })); gr.position.set(0, .17, zc); B.extra.push(gr);
     B.add(G.box, std('obel', { color: 0xc9a46a, roughness: .6 }), 0, 3.2, zc, 0, .7, 6.2, .7); B.add(G.box, std('obel', { color: 0xc9a46a }), 0, .55, zc, 0, 1.6, .8, 1.6);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; B.add(G.ico, mats.leaf(), Math.cos(a) * 3.2, .8, zc + Math.sin(a) * 3.2, 0, .7, .6, .7) }
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; B.add(G.foliage, mats.leaf(), Math.cos(a) * 3.2, .8, zc + Math.sin(a) * 3.2, 0, .7, .6, .7) }
     const sn = new THREE.Mesh(G.plane, signMat(kd.sqName || (kd.sqName = pick(SQUARES)), '#2f8f4e', '#ffffff')); sn.scale.set(4, .8, 1); sn.position.set(0, 1.6, zc + 4.7); B.extra.push(sn);
     addWall(i, 0, zc, 3.4, 3.4, 'wall'); if (!W.squares.some(q => q.seg === i)) W.squares.push({ z: zc, seg: i, name: kd.sqName });
   }
@@ -536,6 +579,7 @@ function buildAlleySeg(i, B, z0, zc, kd) {
   // عربيات راكنة على الجنبين (العربيات ركنة على الرصيف شوية)
   for (const s of [1, -1]) for (let k = 0; k < 3; k++) { if (Math.random() < .3) continue; const tp = parkedTpl(), u = tp.u, c = tp.m.clone(); c.userData.shared = 1; const x = s * (4.5 - u.W / 2 + .35), z = z0 - 6 - k * 13 + rnd(-2, 2);
     c.position.set(x, 0, z); c.rotation.y = 0; c.position.y = 0; B.extra.push(c); W.solids.push({ x, z, L: u.L, W: u.W, seg: i }) }
+  for (const s of [1, -1]) if (i > 0 && Math.random() < .35) curbTrash(B, s, zc + rnd(-12, 12), .16, 5.35);
   if (i > 0 && Math.random() < .3) { const fz = zc + rnd(-12, 12); B.add(mbox(1.2, .8, .8, 1), std('foulCart', { color: 0x2b6cb0, roughness: .6 }), 5.2, .65, fz); B.add(G.cyl, std('umb', { color: 0xd7263d, roughness: .7 }), 5.2, 2.3, fz, 0, 1.2, .08, 1.2); W.foods.push({ z: fz, kind: 'foul', name: 'عربية الفول', seg: i }) }
 }
 function buildAlleyCross(i, B, z0, zc, kd) {

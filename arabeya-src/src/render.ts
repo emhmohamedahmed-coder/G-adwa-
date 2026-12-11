@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Dict } from './types';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 // انحناء الطريق والطلعات (الملفات والكباري): بنثني العالم قدام الكاميرا في الشيدر
 export const CURVE = { x: { value: 0 }, y: { value: 0 }, z: { value: 0 } };
@@ -16,6 +17,8 @@ if (!(THREE.Material.prototype.onBeforeCompile as any).__arabeyaCurve) {
   function curveCompile(sh) {
     if (prevCompile && prevCompile !== curveCompile) prevCompile.call(this, sh);
     sh.uniforms.uCurveX = CURVE.x; sh.uniforms.uCurveY = CURVE.y; sh.uniforms.uCurveZ = CURVE.z;
+    // شيدرات three الداخلية (تحويل الـ HDRI والخلفية) مش بتعمل include للـ common، فنعرّف المتغيرات ليها
+    if (!sh.vertexShader.includes('#include <common>') && !sh.vertexShader.includes('uCurveX;')) sh.vertexShader = 'uniform float uCurveX; uniform float uCurveY; uniform float uCurveZ;\n' + sh.vertexShader;
   }
   (curveCompile as any).__arabeyaCurve = 1;
   THREE.Material.prototype.onBeforeCompile = curveCompile;
@@ -43,6 +46,10 @@ export const cam = new THREE.PerspectiveCamera(58, 1, .1, QUALITY >= 2 ? 600 : 3
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
 scene.environmentIntensity = .55;
+// V11: إضاءة وسما حقيقية (HDRI من Poly Haven): الانعكاسات والضوء المحيط من سما حقيقية، والخلفية صورة سما بجد
+let skyBG: THREE.Texture = null;
+new RGBELoader().load('assets/sky/sky_1k.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; const env = pmrem.fromEquirectangular(t).texture; scene.environment = env; t.dispose(); atmoKey = '' });
+new THREE.TextureLoader().load('assets/sky/sky_bg.jpg', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; skyBG = t; atmoKey = '' });
 
 // سما حقيقية مع شمس العصر والغبار
 // جو V9: سما سادة نضيفة وشبورة دافية (بدل شيدر السما) — الـ Sky لسه موجود بس مستخبي
@@ -88,7 +95,7 @@ export function pbr(base, rep, color = 0xffffff, extra: Dict = {}) {
 }
 export const loadTexturesReady = () => new Promise(r => { THREE.DefaultLoadingManager.onLoad = () => r(undefined); setTimeout(r, 8000) });
 
-const fogDay = new THREE.Color(0xe8dcc0), fogNight = new THREE.Color(0x0b0f18), fogDust = new THREE.Color(0xc6a36c), fogMix = new THREE.Color();
+const fogDay = new THREE.Color(0xc9c6bd), fogNight = new THREE.Color(0x0b0f18), fogDust = new THREE.Color(0xc6a36c), fogMix = new THREE.Color();
 let atmoKey = '', stars = null;
 function makeStars() {
   const n = 420, pos = new Float32Array(n * 3);
@@ -114,8 +121,15 @@ export function setAtmosphere(night, dust = 0) {
   const dusk = Math.max(0, 1 - Math.abs(night - 0.45) / 0.3);
   fogMix.lerp(SKY_DUSK, dusk * 0.3);
   scene.fog.color.copy(fogMix);
-  (scene.background as THREE.Color).copy(SKY_DAY).lerp(SKY_NIGHT, night).lerp(SKY_DUSK, dusk * 0.5);
-  if (dust > 0) (scene.background as THREE.Color).lerp(fogDust, Math.min(1, dust * 0.8));
+  if (skyBG && night < 0.97 && dust < 0.5) {
+    scene.background = skyBG; scene.backgroundIntensity = Math.max(0.03, 1 - night * 1.05);
+    scene.backgroundBlurriness = dust * 0.6;
+  } else {
+    if (!(scene.background instanceof THREE.Color)) scene.background = new THREE.Color();
+    (scene.background as THREE.Color).copy(SKY_DAY).lerp(SKY_NIGHT, night).lerp(SKY_DUSK, dusk * 0.5);
+    if (dust > 0) (scene.background as THREE.Color).lerp(fogDust, Math.min(1, dust * 0.8));
+  }
+  scene.environmentIntensity = 0.85 + (0.12 - 0.85) * night;
   (scene.fog as THREE.Fog).near = 60 + (28 - 60) * Math.max(night * 0.62, dust);
   (scene.fog as THREE.Fog).far = 260 + (170 - 260) * Math.max(night * 0.55, dust * 0.8);
   hemi.intensity = 1.15 + (0.5 - 1.15) * night;

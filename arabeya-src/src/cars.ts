@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Dict } from './types';
 import { buildV9, V9_TYPES } from './v9cars';
+import { buildReal, REAL_TYPES } from './realcars';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -43,7 +44,7 @@ export function paintMat(color, worn = .5, seed = 1) {
   });
 }
 // نمرة مصري
-function plateMat(text) {
+export function plateMat(text) {
   return once('plate' + text, () => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
     x.fillStyle = '#f4f4ef'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#2f5fb0'; x.fillRect(0, 0, 256, 34);
@@ -53,7 +54,7 @@ function plateMat(text) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: .5 });
   });
 }
-const PLATES = ['ق ط ب|٣٤٥٦', 'ر ع س|٧٨٢١', 'ن ي ل|١٢٣٩', 'ص د ف|٥٦٠٤', 'م ل ك|٩١٢٣', 'ب ج ه|٤٤٧٥'];
+export const PLATES = ['ق ط ب|٣٤٥٦', 'ر ع س|٧٨٢١', 'ن ي ل|١٢٣٩', 'ص د ف|٥٦٠٤', 'م ل ك|٩١٢٣', 'ب ج ه|٤٤٧٥'];
 
 // ---------- قطع مساعدة ----------
 function extrudeSide(points, width, bevel = .04, arches = []) {
@@ -93,7 +94,7 @@ function wheelGeo(r, w) {
     return { tire, rim, cap };
   });
 }
-function makeWheel(r, w, side, capMat) {
+export function makeWheel(r, w, side, capMat?) {
   const g = new THREE.Group(), G = wheelGeo(r, w);
   mesh(G.tire, MAT.rubber(), g); const rm = mesh(G.rim, MAT.steel(), g); rm.scale.x = side; if (capMat) { const c = mesh(G.cap, capMat, g); c.scale.x = side; c.position.x = side * w * .32 }
   // صواميل
@@ -380,9 +381,10 @@ export function buildRamses() {
 }
 // مصنع عام
 export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3a4a6b, 0xc9a86a, 0x5a5f63, 0xece9e0, 0x8a6b4a, 0xb8302a, 0x1f1f22, 0x6f8f5a, 0xd9b44a, 0x4a6f8f, 0x9a9a94, 0xc46a2a, 0x5a3a6b, 0x2a6b6b, 0xe8c8a0, 0x8a1c1c, 0x3f5f3f];
-// شكل العربيات: V9 (الافتراضي) — ولو حد عايز الموديلات التفصيلية القديمة: localStorage ta3bana_cars = v8
-let CAR_STYLE = 'v9'; try { if (localStorage.getItem('ta3bana_cars') === 'v8') CAR_STYLE = 'v8' } catch (e) {}
+// شكل العربيات: real (الافتراضي، V11) — ولو حد عايز شكل تاني: localStorage ta3bana_cars = v9 أو v8
+let CAR_STYLE = 'real'; try { const v = localStorage.getItem('ta3bana_cars'); if (v === 'v8' || v === 'v9') CAR_STYLE = v } catch (e) {}
 export function buildVehicle(type?, color?, opt: Dict = {}) {
+  if (CAR_STYLE === 'real' && REAL_TYPES.includes(type)) return buildReal(type, color, opt);
   if (CAR_STYLE === 'v9' && V9_TYPES.includes(type)) return buildV9(type, color, opt);
   switch (type) {
     case 'fiat': return buildSedan('fiat128', color ?? pick(CAR_COLORS), opt);
