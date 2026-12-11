@@ -141,7 +141,7 @@ let driver=null;
 const K={gas:0,brake:0,left:0,right:0};
 // ===== حالة أجزاء العربية (بتتآكل مع السواقة، وبتأثر على الأداء وبتجيب الأعطال) =====
 const COMP={engine:'الماتور',cool:'التبريد',batt:'البطارية والدينامو',brake:'الفرامل',tire:'الكاوتش',susp:'المساعدين'};
-const FAULT_COMP={battery:'batt',alt:'batt',starter:'batt',tire:'tire',oil:'engine',carb:'engine',plugs:'engine',clutch:'engine',overheat:'cool',belt:'cool',leak:'cool',brakes:'brake',shocks:'susp',exhaust:'engine'};
+const FAULT_COMP={battery:'batt',alt:'batt',starter:'batt',tire:'tire',oil:'engine',carb:'engine',plugs:'engine',clutch:'engine',overheat:'cool',belt:'cool',leak:'cool',brakes:'brake',shocks:'susp',exhaust:'engine',pump:'engine',coil:'batt',fuse:'batt',fan:'cool',gear:'engine',cv:'susp',steer:'susp',fender:'susp',lights:'batt'};
 const SHOP_COMP={mech:['engine','cool','brake','susp'],elec:['batt'],tire:['tire']};
 const MAINT_COST={engine:9,cool:5,batt:7,brake:5,tire:6,susp:7};
 function wear(k,d){if(P&&P.wear)P.wear[k]=clamp(P.wear[k]-d,0,100)}
@@ -190,7 +190,7 @@ function dialog(title,text,btns){if(state!=='over'&&state!=='arrest')state='dial
     if(b.cost!=null){const c=document.createElement('span');c.className='c'+(b.cost?'':' free');c.textContent=b.cost?fmt(b.cost)+' ج':'ببلاش';e.appendChild(c)}
     e.onclick=()=>{$('#dlg').hidden=true;b.f()};bx.appendChild(e)});
   $('#dlg').hidden=false}
-function fade(text,cb,ms=2200){$('#fadeT').textContent=text;$('#fade').hidden=false;setTimeout(()=>{cb();setTimeout(()=>$('#fade').hidden=true,250)},ms)}
+function fade(text,cb,ms=2200){$('#fadeT').textContent=text;$('#fade').hidden=false;setTimeout(()=>{try{cb()}catch(e){console.error(e);if(state==='tow')state='drive'}finally{setTimeout(()=>$('#fade').hidden=true,250)}},ms)}
 const quitBtn: Dict={t:'سيبها وروّح',quit:1,f:()=>over('quit')};
 
 /* ---------- الأعطال: العطل بيتحدد على طول ---------- */
@@ -240,7 +240,7 @@ function tow(shop,cost){pay(cost);P.stats.tows++;state='tow';
   fade(pick(['اتصلت بالونش.. قالك "خمس دقايق يا باشا" وجه بعد ساعة','الونش شال العربية وانت قاعد جنب السواق بتشرب شاي','الونش جه وفاصل في الحساب.. بس وصّلك']),()=>{
     P.towed+=Math.max(0,P.z-shop.z);P.z=shop.z+6;P.x=6.25;P.v=0;P.h=0;P.lastZ=P.lastZ0=P.z;ensureSegments();
     for(const t of TR)if(Math.abs(t.z-P.z)<12&&t.dir===1)placeVeh(t,false);
-    if(shop.virt){const real=W.shops.find(s=>s.type===shop.type&&Math.abs(s.z-P.z)<40);if(real)shop=real}arrive(shop)},2400)}
+    if(shop.virt){const real=W.shops.filter(s=>s.type===shop.type&&Math.abs(s.z-P.z)<160).sort((a,b)=>Math.abs(a.z-P.z)-Math.abs(b.z-P.z))[0];if(real){shop=real;P.z=shop.z+6;P.lastZ=P.lastZ0=P.z}}arrive(shop)},2400)}
 function arrive(shop){P.v=0;P.hinted=0;P.target=null;if(P.fault&&P.fault.id==='fuel')return refuel(true);if(!P.fault){state='drive';return}
   if(shop.bay)enterBay(shop);else shopMenu(shop)}
 
@@ -260,6 +260,11 @@ function updPay(dt){const m=R.mech.position,tx=m.x+(P.x>m.x?.7:-.7),tz=m.z;
 function bez(a,b,c,t){const u=1-t;return [u*u*a[0]+2*u*t*b[0]+t*t*c[0],u*u*a[1]+2*u*t*b[1]+t*t*c[1]]}
 function bezT(a,b,c,t){return [2*(1-t)*(b[0]-a[0])+2*t*(c[0]-b[0]),2*(1-t)*(b[1]-a[1])+2*t*(c[1]-b[1])]}
 function shopMenu(shop){const f=P.fault,def=f.def;
+  // محل من غير ورشة (البنزينة أو مكان الونش): الأسطى بيطلع يصلّح على الرصيف بدل ما اللعبة تقف
+  if(!R){const m=MECH||(MECH=makePerson('man',{top:'#3a4a63',bottom:'#3a4a63',hair:'#1d1712'}));m.visible=true;m.userData.pose='';
+    const mp=carPt(P.W/2+1.4,-P.L/2+.4);m.position.set(mp[0],0,mp[1]);scene.add(m);setAnim(m,'idle');
+    R={phase:'wait',t:0,shop,inBay:false,roadside:true,mech:m};state='repair';P.v=0;
+    driver.visible=true;const dp=carPt(-P.W/2-1.1,.2);driverPos(dp[0],dp[1]);driver.rotation.y=P.h+Math.PI/2;setAnim(driver,'idle')}
   if(f.extra==null)f.extra=Math.random()<.2?rnd(.3,.6):0;
   const opts=def.fix.filter(x=>x.at&&!f.tried.has(x.t)).map(x=>({x,c:Math.round(costOf(x)*(1+f.extra)/5)*5}));
   if(!opts.length||opts.every(o=>o.c>P.money))return over('fix');
@@ -539,7 +544,7 @@ function addTop(e){const t=getTop();t.push(e);t.sort((a,b)=>b.km-a.km);const r=t
 function maintMenu(s){P.v=0;const prev=state;const ks=SHOP_COMP[s.type];
   const btns=ks.map(k=>{const need=100-P.wear[k],c=Math.round(need*MAINT_COST[k]*P.car.parts*DF().price/10)*10;return {t:`${COMP[k]} — حالتها ${fmt(P.wear[k])}٪`,sub:need<8?'زي الفل':'هترجع ٩٥٪',cost:c,dis:need<8||c>P.money,f:()=>{pay(c);P.wear[k]=95;sCash();shout(`الأسطى: "${COMP[k]} بقت فابريكا يا باشا"`,'good');state='drive'}}});
   dialog(s.name,'الأسطى بص على العربية وقال: "تحب نكشف على إيه؟"',[...btns,{t:'لأ شكراً، ماشي',f:()=>{state='drive'}}])}
-function exitBay(){const s=R.shop;R.phase='exit';R.t=0;R.p0=[P.x,P.z];R.p1=[5.3,s.z];R.p2=[5.3,s.z+3.5];R.dur=3.6;$('#rep').hidden=true;
+function exitBay(){if(R&&R.roadside){scene.remove(R.mech);R=null;$('#rep').hidden=true;P.h=0;state='drive';P.lastZ=P.lastZ0=P.z;if(!P.engine){starterSound(true);setTimeout(()=>P.engine=true,900)}return}const s=R.shop;R.phase='exit';R.t=0;R.p0=[P.x,P.z];R.p1=[5.3,s.z];R.p2=[5.3,s.z+3.5];R.dur=3.6;$('#rep').hidden=true;
   setAnim(R.mech,'idle');R.mech.rotation.y=yawTo(R.mech.position.x,R.mech.position.z,P.x,P.z)}
 // مشهد التصليح: الأسطى يروح للمكان، يفتح الكبوت أو يرفع العربية، يشتغل خطوة خطوة
 function playRepair(o,done){state='repair';R=R||{};Object.assign(R,{phase:'walk',t:0,o,done,step:0,skip:false});
@@ -570,7 +575,7 @@ function updRepair(dt){R.t+=dt;const o=R.o;
     if(o.mode==='wheel'){const ww=R.wheel,mid=R.step>=1&&R.step<n-1;const tx=R.w0.x+(mid?.7:0);ww.position.x+=(tx-ww.position.x)*Math.min(1,dt*4);ww.position.y=R.w0.y+(mid?.05:0)}
     if(R.t>=per){R.t=0;R.step++;if(R.step>=n||R.skip){R.phase='close';R.t=0;if(o.mode==='wheel')R.wheel.position.copy(R.w0)}}}
   else if(R.phase==='close'){const k=clamp(R.t/.7,0,1);if(o.mode==='hood')setHood(P.mesh,1.15*(1-ease(k)));else if(o.mode==='wheel'){P.jack=.16*(1-k);if(P.lift)P.lift=1.25*(1-ease(k))}setAnim(w,'idle');
-    if(k>=1){if(o.mode==='hood')oneShot('Car_Hood_Close',.8);$('#repBar').style.width='100%';$('#skip').hidden=true;P.jack=0;R.phase=R.inBay?'wait':'none';const d=R.done;if(!R.inBay){R=null;$('#rep').hidden=true}d()}}}
+    if(k>=1){if(o.mode==='hood')oneShot('Car_Hood_Close',.8);$('#repBar').style.width='100%';$('#skip').hidden=true;P.jack=0;R.phase=(R.inBay||R.roadside)?'wait':'none';const d=R.done;if(!R.inBay&&!R.roadside){R=null;$('#rep').hidden=true}d()}}}
 function walkPerson(w,tx,tz,dt,sp){[tx,tz]=detour(w.position.x,w.position.z,tx,tz);const x=w.position.x,z=w.position.z,dx=tx-x,dz=tz-z,d=Math.hypot(dx,dz);if(d<.12)return true;const s=Math.min(d,sp*dt);
   w.position.x+=dx/d*s;w.position.z+=dz/d*s;w.rotation.y=Math.atan2(-dx,-dz);setAnim(w,'walk');return false}
 // لو الطريق للهدف بيعدّي جوه العربية، امشي لركن العربية الأول (تلف حواليها)
@@ -698,7 +703,7 @@ function drive(dt){const c=P.car,f=P.fault&&P.fault.def,ctl=state==='drive';
     const r=P.v/c.top;const cw=hp('cool');let dT=(r>.68?(r-.6)*13*c.heat*(1+Math.max(0,.6-cw)*2.2):(cw<.25&&P.engine?1.2:-5))*dt;if(f&&f.heat)dT+=7*dt;P.temp=clamp(P.temp+dT,25,100)}
   else P.temp=Math.max(25,P.temp-3*dt);
   for(const b of W.bumps)if(P.lastZ0!==P.z&&(P.lastZ0-b.z)*(P.z-b.z)<=0&&P.x>.5){if(P.v>7){sBoing();P.bv=3.2*(1.6-hp('susp')*.6);P.pitchV=(P.pitchV||0)+1.6;wear('susp',P.v*.7);shake=.5;sBump();shout(pick(['مطب من غير يافطة!!','آه يا ضهري!','المطب ده مين اللي عامله؟!']),'bad');P.v*=.6;
-      if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.05)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','exhaust','plugs'])),600)}else{P.bv=1.2;sBump()}}
+      if(!P.fault&&state==='drive'&&Math.random()<(P.v-4)*.025)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['exhaust','shocks','fender','cv','tire'])),600)}else{P.bv=1.2;sBump()}}
   for(const r of W.radars)if(!r.done&&P.lastZ0>r.z&&P.z<=r.z){r.done=1;const kmh=Math.abs(P.v)*3.6;if(kmh>60){const fine=(kmh>70?600:300)*(P.noLicense?2:1);pay(fine);const f=$('#flash');f.style.transition='none';f.style.opacity=.9;requestAnimationFrame(()=>{f.style.transition='opacity .6s';f.style.opacity=0});oneShot('Car_Parking_Brake',.4,2);shout(`📸 الرادار صوّرك ${fmt(kmh)} كم/س على كوبري الـ٦٠.. مخالفة ${fmt(fine)} جنيه`,'bad')}else{P.stats.radarOk=(P.stats.radarOk||0)+1;shout('عدّيت الرادار بالراحة 👌','good')}}
   for(const h of W.holes)if(P.lastZ0!==P.z&&(P.lastZ0-h.z)*(P.z-h.z)<=0&&Math.abs(P.x-h.x)<1.1){P.bv=P.v>6?2.4:.8;wear('tire',P.v*.5);wear('susp',P.v*.35);P.rollV=(P.rollV||0)+(h.x>P.x?-1:1)*(P.v>6?1.4:.5);if(P.v>6){sBump();shake=.3;shout('حفرة!! الكاوتش صرّخ','bad');if(!P.fault&&state==='drive'&&Math.random()<.18)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault('tire'),500)}}
   P.lastZ0=P.z;
@@ -735,7 +740,7 @@ function camUpd(dt){const port=innerWidth<innerHeight,back=port?9:7.4,up=port?4.
   else if(S.cam==='far'){const s=Math.sin(P.h),c=Math.cos(P.h);cp.set(P.x+s*back*1.7,up*2.3,P.z+c*back*1.7);lk.set(P.x-s*6,.6,P.z-c*6)}
   else if(S.cam==='cine'){const s=Math.sin(P.h),c=Math.cos(P.h),sw=Math.sin(T*.15)*.8;cp.set(P.x+s*4.2+c*(2.6+sw),.75,P.z+c*4.2-s*(2.6+sw));lk.set(P.x-s*3,.9,P.z-c*3);k=2.5}
   else{const s=Math.sin(P.h),c=Math.cos(P.h),dyn=Math.min(1.6,Math.max(0,P.v)*.06);cp.set(P.x+s*(back+dyn),up+dyn*.2,P.z+c*(back+dyn));lk.set(P.x-s*9,1.1,P.z-c*9)}
-  const ck=P.mesh.cockpit;if(ck)ck.visible=inside;if(P.mesh.glassMat)P.mesh.glassMat.opacity=inside?.12:.62;
+  const ck=P.mesh.cockpit;if(ck)ck.visible=inside;if(P.mesh.glassMat)P.mesh.glassMat.opacity=inside?.12:.86;
   if(inside){// كاميرا جوّه العربية: من عين السواق
     const e=P.mesh.body.localToWorld(P.mesh.eye.clone());cam.position.copy(e);const s=Math.sin(P.h),c=Math.cos(P.h),look=P.steer*.18;
     lk.set(e.x-Math.sin(P.h+look)*10,e.y-.15,e.z-Math.cos(P.h+look)*10);lkS.copy(lk);cam.near=.05;
@@ -909,7 +914,7 @@ function resolvePlayer(doCars){if(!P||(R&&R.inBay))return;
       const ov=q.dyn&&q.o&&q.o.v?((q.o.dir===1?-1:1)*q.o.v)*hit.nz:0,rel=Math.abs(vn-ov);
       if(P.crashCd<=0&&rel>.8){P.crashCd=1.5;
         if(rel>2.5){const cost=Math.min(P.money,Math.round((80+rel*28)/10)*10);pay(cost);P.stats.crashes++;sCrash();shake=.7;const cx=(P.x+q.x)/2,cz=(P.z+q.z)/2;dent(cx,cz,Math.min(.14,.03+rel*.012));burstAt(cx,.6,cz,Math.min(30,8+rel*3|0));for(let i=0;i<4;i++)puff(cx+rnd(-.5,.5),.4,cz+rnd(-.5,.5),0xa89a88,.4,.6);shout(`${pick(L_CRASH)} ${fmt(cost)} ج`,'bad');
-          if(!P.fault&&state==='drive'&&Math.random()<rel*.03)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['tire','alt','exhaust'])),700)}
+          if(!P.fault&&state==='drive'&&Math.random()<rel*.03)setTimeout(()=>state==='drive'&&!P.fault&&triggerFault(pick(['fender','alt','exhaust','lights','tire'])),700)}
         else{sThud();shout('حكّة خفيفة.. عدّت على خير')}}}
     else shovePlayer(hit.nx,hit.nz,hit.pen,hit.kind)}}
 function separateTraffic(){
@@ -928,7 +933,7 @@ function separateTraffic(){
 function collide(_dt?){resolvePlayer(true)}
 
 // زرار الجودة
-(window as any).__g={get cam(){return cam},get scene(){return scene},get mem(){return renderer.info.memory},get progs(){return renderer.info.programs.length},get CITY(){return CITY},get KIDS(){return KIDS},startKids,get MIS(){return MIS},newMission,turnInto,stationMenu,foodMenu,carWash,needAction,get WASHv(){return WASH},get POL(){return POLICE&&POLICE.phase},ffTalk(){if(POLICE){POLICE.phase="talk";POLICE.t=5}},get AMBp(){return AMB&&AMB.phase},get EVv(){return EV},get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
+(window as any).__g={fixMenu,tow,get cam(){return cam},get scene(){return scene},get mem(){return renderer.info.memory},get progs(){return renderer.info.programs.length},get CITY(){return CITY},get KIDS(){return KIDS},startKids,get MIS(){return MIS},newMission,turnInto,stationMenu,foodMenu,carWash,needAction,get WASHv(){return WASH},get POL(){return POLICE&&POLICE.phase},ffTalk(){if(POLICE){POLICE.phase="talk";POLICE.t=5}},get AMBp(){return AMB&&AMB.phase},get EVv(){return EV},get info(){return renderer.info.render},over,menu,showcase,get LB(){return lightBeg},checkDriveIn,shopZone,hailAct,dropAct,get PEDS2(){return PEDS},maintMenu,togglePause,dent,toggleCam,K,get BEG(){return BEG},arrive,refuel,get P(){return P},get state(){return state},set state(v){state=v},triggerFault,startPush,arrest,hitPed,PEDS,TR,get R(){return R},W,play};
 v3bind({getP:()=>P,getState:()=>state,K,KEYS,ensure:ensureSegments,shout,W,TR,getS:()=>S});
 (window as any).__controlsTest={
   getYaw:()=>P?P.h:0,

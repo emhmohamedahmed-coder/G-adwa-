@@ -33,7 +33,7 @@ let _ft = 1 / 60, _acc = 0, _dpr = DPR_MAX;
 export function adaptRes(dt) { _ft = _ft * .95 + Math.min(dt, .1) * .05; _acc += dt; if (_acc < 1.2) return; _acc = 0;
   let nd = _dpr; if (_ft > 1 / 34) nd = Math.max(.6, _dpr * .85); else if (_ft < 1 / 52) nd = Math.min(DPR_MAX, _dpr * 1.08);
   if (Math.abs(nd - _dpr) > .02) { _dpr = nd; renderer.setPixelRatio(nd); renderer.setSize(innerWidth, innerHeight, false); dispatchEvent(new Event('resize')) } }
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = QUALITY >= 1; renderer.shadowMap.type = QUALITY >= 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
 export const scene = new THREE.Scene();
@@ -42,17 +42,20 @@ export const cam = new THREE.PerspectiveCamera(58, 1, .1, QUALITY >= 2 ? 600 : 3
 // انعكاسات (عشان الطلا والإزاز والكروم يلمعوا)
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-scene.environmentIntensity = .9;
+scene.environmentIntensity = .55;
 
 // سما حقيقية مع شمس العصر والغبار
-const sky = new Sky(); sky.scale.setScalar(4000); scene.add(sky);
+// جو V9: سما سادة نضيفة وشبورة دافية (بدل شيدر السما) — الـ Sky لسه موجود بس مستخبي
+const sky = new Sky(); sky.scale.setScalar(4000); sky.visible = false; scene.add(sky);
+const SKY_DAY = new THREE.Color(0xbfd8ec), SKY_DUSK = new THREE.Color(0xe8a06a), SKY_NIGHT = new THREE.Color(0x0d1424);
+scene.background = SKY_DAY.clone();
 const su = sky.material.uniforms; su.turbidity.value = 10; su.rayleigh.value = 1.9; su.mieCoefficient.value = .015; su.mieDirectionalG.value = .86;
 const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(40), THREE.MathUtils.degToRad(-62));
 su.sunPosition.value.copy(sunDir);
-scene.fog = new THREE.Fog(0xd9c7a6, 70, 380);
+scene.fog = new THREE.Fog(0xe8dcc0, 60, 260);
 
-export const hemi = new THREE.HemisphereLight(0xdfeaf8, 0x9a8468, .95); scene.add(hemi);
-export const sun = new THREE.DirectionalLight(0xffd9a8, 3.1);
+export const hemi = new THREE.HemisphereLight(0xdfeeff, 0x8a7350, 1.1); scene.add(hemi);
+export const sun = new THREE.DirectionalLight(0xfff1d6, 2.4);
 sun.castShadow = true; const SM = QUALITY >= 2 ? 2048 : 1024; sun.shadow.mapSize.set(SM, SM);
 const sc = sun.shadow.camera; sc.left = -38; sc.right = 38; sc.top = 38; sc.bottom = -38; sc.near = 1; sc.far = 220;
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; scene.add(sun); scene.add(sun.target);
@@ -85,7 +88,7 @@ export function pbr(base, rep, color = 0xffffff, extra: Dict = {}) {
 }
 export const loadTexturesReady = () => new Promise(r => { THREE.DefaultLoadingManager.onLoad = () => r(undefined); setTimeout(r, 8000) });
 
-const fogDay = new THREE.Color(0xd9c7a6), fogNight = new THREE.Color(0x12161e), fogDust = new THREE.Color(0xc6a36c), fogMix = new THREE.Color();
+const fogDay = new THREE.Color(0xe8dcc0), fogNight = new THREE.Color(0x0b0f18), fogDust = new THREE.Color(0xc6a36c), fogMix = new THREE.Color();
 let atmoKey = '', stars = null;
 function makeStars() {
   const n = 420, pos = new Float32Array(n * 3);
@@ -108,15 +111,19 @@ export function setAtmosphere(night, dust = 0) {
   sky.material.uniforms.sunPosition.value.copy(sunDir);
   fogMix.copy(fogDay).lerp(fogNight, night);
   if (dust > 0) fogMix.lerp(fogDust, Math.min(1, dust * 0.88));
+  const dusk = Math.max(0, 1 - Math.abs(night - 0.45) / 0.3);
+  fogMix.lerp(SKY_DUSK, dusk * 0.3);
   scene.fog.color.copy(fogMix);
-  (scene.fog as THREE.Fog).near = 70 + (28 - 70) * Math.max(night * 0.62, dust);
-  (scene.fog as THREE.Fog).far = 380 + (170 - 380) * Math.max(night * 0.55, dust * 0.8);
-  hemi.intensity = 1.05 + (0.34 - 1.05) * night;
-  hemi.color.setHex(night > 0.5 ? 0x243044 : 0xfff1dc);
-  hemi.groundColor.setHex(night > 0.5 ? 0x140e0a : 0x9a8468);
-  sun.intensity = 3.1 + (0.16 - 3.1) * night;
-  sun.color.setHex(night > 0.4 ? 0xff8a4a : 0xffd9a8);
-  renderer.toneMappingExposure = (1.18 + (0.78 - 1.18) * night) * (1 - dust * 0.14);
+  (scene.background as THREE.Color).copy(SKY_DAY).lerp(SKY_NIGHT, night).lerp(SKY_DUSK, dusk * 0.5);
+  if (dust > 0) (scene.background as THREE.Color).lerp(fogDust, Math.min(1, dust * 0.8));
+  (scene.fog as THREE.Fog).near = 60 + (28 - 60) * Math.max(night * 0.62, dust);
+  (scene.fog as THREE.Fog).far = 260 + (170 - 260) * Math.max(night * 0.55, dust * 0.8);
+  hemi.intensity = 1.15 + (0.5 - 1.15) * night;
+  hemi.color.setHex(night > 0.5 ? 0x2a3650 : 0xdfeeff);
+  hemi.groundColor.setHex(night > 0.5 ? 0x16110c : 0x8a7350);
+  sun.intensity = 2.5 + (0.08 - 2.5) * night;
+  sun.color.setHSL(0.1, 0.6, 0.9 + (0.55 - 0.9) * night);
+  renderer.toneMappingExposure = (1.05 + (1.25 - 1.05) * night) * (1 - dust * 0.14);
   const su = sky.material.uniforms;
   su.turbidity.value = 10 + 10 * Math.max(night * 0.25, dust);
   su.rayleigh.value = 1.9 + (0.28 - 1.9) * night;

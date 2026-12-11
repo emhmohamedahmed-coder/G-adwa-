@@ -1,6 +1,7 @@
 // ================= العربيات: موديلات مصرية مبنية بالكود =================
 import * as THREE from 'three';
 import type { Dict } from './types';
+import { buildV9, V9_TYPES } from './v9cars';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -379,7 +380,10 @@ export function buildRamses() {
 }
 // مصنع عام
 export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3a4a6b, 0xc9a86a, 0x5a5f63, 0xece9e0, 0x8a6b4a, 0xb8302a, 0x1f1f22, 0x6f8f5a, 0xd9b44a, 0x4a6f8f, 0x9a9a94, 0xc46a2a, 0x5a3a6b, 0x2a6b6b, 0xe8c8a0, 0x8a1c1c, 0x3f5f3f];
+// شكل العربيات: V9 (الافتراضي) — ولو حد عايز الموديلات التفصيلية القديمة: localStorage ta3bana_cars = v8
+let CAR_STYLE = 'v9'; try { if (localStorage.getItem('ta3bana_cars') === 'v8') CAR_STYLE = 'v8' } catch (e) {}
 export function buildVehicle(type?, color?, opt: Dict = {}) {
+  if (CAR_STYLE === 'v9' && V9_TYPES.includes(type)) return buildV9(type, color, opt);
   switch (type) {
     case 'fiat': return buildSedan('fiat128', color ?? pick(CAR_COLORS), opt);
     case 'lada': return buildSedan('lada', color ?? pick(CAR_COLORS), opt);
@@ -406,7 +410,7 @@ function addTaxiStripe(c) { const { body, W, L } = c.userData; const m = once('t
 // دمج عربيات الزحمة في قطع قليلة (أداء)
 export function flatten(g) { g.updateMatrixWorld(true); const by = new Map();
   g.traverse((o: any) => { if (!o.isMesh) return; for (let q = o; q && q !== g; q = q.parent) if (!q.visible) return; let x = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); x.applyMatrix4(o.matrixWorld);
-    for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k)) x.deleteAttribute(k);
+    for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && o.material.vertexColors)) x.deleteAttribute(k);
     if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); x.clearGroups();
     if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(x) });
   const out = new THREE.Group(); by.forEach((l, m) => { const mg = new THREE.Mesh(mergeGeometries(l), m); mg.castShadow = true; mg.receiveShadow = true; out.add(mg); l.forEach(q => q.dispose()) });

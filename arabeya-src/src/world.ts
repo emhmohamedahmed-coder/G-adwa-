@@ -401,9 +401,9 @@ function buildSeg(i) {
     const fs = new THREE.Mesh(G.plane, signMat('فول وطعمية', '#f4e8cd', '#25170c')); fs.scale.set(1.5, .4, 1); fs.position.set(8.28, 1.5, fz); fs.rotation.y = -Math.PI / 2; B.extra.push(fs); W.foods.push({ z: fz, kind: 'foul', name: 'عربية الفول', seg: i }) }
   if (!isBridge && !isTun) { for (let k = 0; k < ri(1, 3); k++) B.add(G.cyl, mats.iron(), pick([-3.7, -1.6, 1.6, 3.7]) + rnd(-.4, .4), .013, zc + rnd(-18, 18), 0, .55, .01, .55); // بلاعات
     for (let k = 0; k < ri(0, 2); k++) B.add(G.box, std('patch', { color: 0x2c2b2a, roughness: .9 }), rnd(-6, 6), .011, zc + rnd(-18, 18), rnd(0, 3), rnd(1, 2.6), .005, rnd(1.2, 3)) } // رقع أسفلت
-  if (i >= 0 && !isHW && !isTun && !isX && Math.random() < .4) { const bz = zc + rnd(-15, 15); B.add(G.box, mats.median(), 4.2, .07, bz, 0, 2.8, .12, .7); W.bumps.push({ z: bz, seg: i }) }
+  if (i >= 0 && !isHW && !isTun && !isX && Math.random() < .18) { const bz = zc + rnd(-15, 15); B.add(G.box, mats.median(), 4.2, .07, bz, 0, 2.8, .12, .7); W.bumps.push({ z: bz, seg: i }) }
   for (let k = 0; k < 3; k++) B.add(G.plane, stainMat(), pick([-5.15, -2.2, 2.2, 5.15]), .014, zc + rnd(-19, 19), 0, rnd(1, 1.8), rnd(2, 4), 1, -Math.PI / 2, rnd(0, 3));
-  if (i >= 0) for (let k = 0; k < ri(0, 2); k++) { const hx = rnd(1.4, 6.2), hz = zc + rnd(-18, 18); B.add(G.cyl, mats.dark(), hx, .006, hz, 0, rnd(.9, 1.3), .012, rnd(.7, 1)); W.holes.push({ x: hx, z: hz, seg: i }) }
+  if (i >= 0) for (let k = 0; k < (Math.random() < .55 ? 0 : 1); k++) { const hx = rnd(1.4, 6.2), hz = zc + rnd(-18, 18); B.add(G.cyl, mats.dark(), hx, .006, hz, 0, rnd(.9, 1.3), .012, rnd(.7, 1)); W.holes.push({ x: hx, z: hz, seg: i }) }
   const grp = B.build(QUALITY >= 1);
   // عربيات راكنة في الناحية التانية (وشها في اتجاه السير بتاعها)
   const parked = [];
