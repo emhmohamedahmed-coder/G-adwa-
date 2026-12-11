@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#25170c">
+<title>عربية تعبانة</title>
+<meta name="description" content="لعبة قيادة وإدارة موارد ثلاثية الأبعاد: عربية قديمة وميزانية محدودة في شوارع مصر.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Lalezar&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index-Ccah81Bg.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CEzj7Ajr.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="vignette"></div>
+<div id="fade"></div>
+
+<div id="loading" class="screen">
+  <div class="logo">عربية <span>تعبانة</span></div>
+  <div class="bar"><em id="loadBar"></em></div>
+  <p id="loadMsg">بنسخّن الماتور...</p>
+</div>
+
+<div id="menu" class="screen" hidden>
+  <div class="menuCard">
+    <div class="logo">عربية <span>تعبانة</span></div>
+    <p class="tag">معاك <b>٥٬٠٠٠ جنيه</b> وعربية قديمة.. هتوصل لحد فين؟</p>
+    <div id="carGrid" class="carGrid"></div>
+    <div id="carInfo" class="carInfo"></div>
+    <div id="paints" class="paints"></div>
+    <button id="btnStart" class="big">يلا بينا</button>
+    <div class="row">
+      <button id="btnHow" class="ghost">إزاي ألعب؟</button>
+      <button id="btnSettings" class="ghost">الإعدادات</button>
+      <button id="btnAch" class="ghost">الإنجازات</button>
+    </div>
+    <p id="best" class="best"></p>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div class="top">
+    <div class="pill" id="pMoney"><b id="hMoney">٥٬٠٠٠</b><span>جنيه</span></div>
+    <div class="pill"><span>مشيت</span><b id="hKm">٠٫٠٠</b><span>كم</span></div>
+    <div class="pill gauge"><span>بنزين</span><i><em id="hFuel"></em></i></div>
+    <div class="pill gauge"><span>حرارة</span><i><em id="hTemp"></em></i></div>
+    <div class="pill"><span id="hClock">٧:٠٠ ص</span></div>
+  </div>
+  <div class="needs" id="needs">
+    <span title="جوع">🍞<i><em id="nHunger"></em></i></span>
+    <span title="عطش">💧<i><em id="nThirst"></em></i></span>
+    <span title="حمّام">🚻<i><em id="nBladder"></em></i></span>
+  </div>
+  <div id="faultList" class="faultList"></div>
+  <div id="speedo" class="speedo"><b id="hSpd">٠</b><small>كم/س</small><span id="hGear">N</span><i class="rpm"><em id="hRpm"></em></i></div>
+  <div id="nextShop" class="nextShop"></div>
+  <div class="corner">
+    <button id="btnPause" class="icon" aria-label="إيقاف">⏸</button>
+    <button id="btnMute" class="icon" aria-label="الصوت">🔊</button>
+    <button id="btnCam" class="icon" aria-label="الكاميرا">🎥</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<button id="prompt" class="prompt" hidden></button>
+
+<div id="touch" hidden>
+  <div class="tl">
+    <button data-k="left" class="tc">◀</button>
+    <button data-k="right" class="tc">▶</button>
+  </div>
+  <div class="tr">
+    <button data-k="horn" class="tc small">📯</button>
+    <button data-k="brake" class="tc brake">فرامل</button>
+    <button data-k="gas" class="tc gas">بنزين</button>
+  </div>
+</div>
+
+<div id="pushUI" hidden>
+  <div class="pushBox">
+    <p id="pushMsg">اضغط «زق» بسرعة لحد ما العربية تجري، وبعدين «دبرياج»!</p>
+    <div class="bar"><em id="pushBar"></em><b class="mark"></b></div>
+    <div class="row">
+      <button id="btnPushTap" class="big">زق 💪</button>
+      <button id="btnClutch" class="big alt" disabled>دبرياج!</button>
+    </div>
+    <button id="btnPushCancel" class="ghost">سيبك</button>
+  </div>
+</div>
+
+<div id="dialog" class="screen dim" hidden>
+  <div class="card">
+    <h2 id="dTitle"></h2>
+    <div id="dBody"></div>
+    <div id="dButtons" class="btns"></div>
+  </div>
+</div>
+
+<div id="rotate" class="screen" hidden><div class="card"><h2>لف الموبايل بالعرض</h2><p>اللعبة أحلى كده 📱↔️</p><button id="btnRotateOk" class="ghost">كمّل كده</button></div></div>
+
+</body>
+</html>

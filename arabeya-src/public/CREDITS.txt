@@ -1,0 +1,7 @@
+عربية تعبانة (V9) — مصادر الملفات المجانية
+- الكود كله اتكتب من أول وجديد بـ TypeScript، والعربيات والناس والشارع متبنيين بالكود.
+- مكتبة الثري دي: three.js — رخصة MIT
+- الخامات (أسفلت، رصيف، محارة، رولّا، صاج): Poly Haven — رخصة CC0
+- أصوات الكلاكس والكبوت والأبواب والمارش: PSX Style Cars من GGBotNet — رخصة CC0
+- صوت الماتور engine_main.mp3: من pmndrs/racing-game — رخصة MIT (https://github.com/pmndrs/racing-game)
+- الخطوط: Cairo و Lalezar من Google Fonts — رخصة OFL
