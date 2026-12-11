@@ -27,9 +27,9 @@ export const HIT_ARREST_KMH = 25;     // لو خبطت حد بسرعة أعلى 
 export const CARS: CarDef[] = [
   {id:'ramses', n:'ميكروباص رمسيس', yr:1979, d:'الصفيح بيقع منه.. بس شيّال وأصيل', type:'ramses', paint:0xe9e4d6,
    top:18, acc:3.6, rel:.5, tank:45, cons:.95, weight:1.4, parts:.75, heat:1.25, idle:740, redline:4400},
-  {id:'lanos', n:'لانوس', yr:2008, d:'أحدث واحدة في الجراج.. بس الكهربا بتاعتها نكدية', type:'lanos', paint:0xc9ccd0,
+  {id:'lanos', n:'دايو سييلو', yr:2001, d:'أحدث واحدة في الجراج.. بس الكهربا بتاعتها نكدية', type:'lanos', paint:0xc9ccd0,
    top:23, acc:5.2, rel:.74, tank:48, cons:.7, weight:1.0, parts:1.1, heat:.95, idle:800, redline:6200},
-  {id:'lada2106', n:'لادا ٢١٠٦', yr:1986, d:'بيچ أصلي ودبّابة روسي.. عطشانة بنزين', type:'lada', paint:0xe2d4ac,
+  {id:'lada2106', n:'لادا ٢١٠٧', yr:1986, d:'بيچ أصلي ودبّابة روسي.. عطشانة بنزين', type:'lada', paint:0xe2d4ac,
    top:20, acc:4.3, rel:.64, tank:39, cons:.88, weight:1.15, parts:.85, heat:1.05, idle:780, redline:5400},
   {id:'shahin', n:'نصر شاهين', yr:1995, d:'صناعة مصرية.. كل قطعة فيها بتصلّح عند أي ميكانيكي', type:'shahin', paint:0x7e1a26,
    top:21, acc:4.5, rel:.6, tank:47, cons:.8, weight:1.05, parts:.75, heat:1.1, idle:820, redline:5600},

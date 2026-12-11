@@ -385,8 +385,10 @@ export const CAR_COLORS = [0xe6dcc2, 0x8fb0c4, 0x7a2a22, 0x2f4a3a, 0xd8d4c8, 0x3
 // شكل العربيات: real (الافتراضي، V11) — ولو حد عايز شكل تاني: localStorage ta3bana_cars = v9 أو v8
 let CAR_STYLE = 'real'; try { const v = localStorage.getItem('ta3bana_cars'); if (v === 'v8' || v === 'v9') CAR_STYLE = v } catch (e) {}
 export function buildVehicle(type?, color?, opt: Dict = {}) {
-  if (hasGlb(type)) return buildGlb(type, color, opt);
+  if (hasGlb(type) && type !== 'tuk') return buildGlb(type, color, opt);
+  if (type === 'tuk' && opt.glb && hasGlb('tuk')) return buildGlb(type, color, opt);
   if (type === 'sport') type = 'lanos'; // لو ملف العربية الحقيقية ماتحمّلش
+  if (type === 'wagon' || type === 'corolla' || type === 'oldcar') type = 'lada';
   if (CAR_STYLE === 'real' && REAL_TYPES.includes(type)) return buildReal(type, color, opt);
   if (CAR_STYLE === 'v9' && V9_TYPES.includes(type)) return buildV9(type, color, opt);
   switch (type) {

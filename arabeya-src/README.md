@@ -44,3 +44,6 @@ npm run build   # فحص الأنواع + الاختبارات + بناء الن
 
 ## V11.1
 - First real 3D car model (CC-BY "Car Concept") as «عربية سبور حديثة», plus generic GLB car loader (`src/glbcars.ts`): drop a `.glb` in `public/assets/cars/` and add an entry to `GLB_CARS`.
+
+## V11.2
+- 10 real CC-BY vehicle models (Lada 2107/2104, Daewoo Cielo x2, Corolla, Suzuki Carry, town bus, tuk-tuk, ZiL-130, dump truck) via `src/glbcars.ts`; credits in `public/CREDITS.txt`. GLB cars load in the background (max 5 s wait).

@@ -21,3 +21,16 @@ V11.1 — real car model
 - "Car Concept" (assets/cars/sport.glb) — by Eric Chadwick / Darmstadt Graphics Group, based on a CC0 model by Unity Fan.
   License: CC-BY 4.0 — https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
   Modified: logos/plate/wipers removed, simplified, textures compressed, recoloured in game.
+
+V11.2 — real car models (all CC-BY 4.0, from Sketchfab via the Objaverse archive; https://creativecommons.org/licenses/by/4.0/)
+All were re-oriented, merged, simplified, textures compressed; wheels separated so they spin in game. Some logos/text removed.
+- assets/cars/lada2107.glb   — "Lada Riva 1986" by pinokio21 — https://sketchfab.com/3d-models/300e85f5786f48b3abd5f8ab3851c3a1
+- assets/cars/cielo.glb      — "Daewoo - Nexia\Cielo" by sMoKi (vsevolod_smoki) — https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1
+- assets/cars/lada2104.glb   — "VAZ-2104 FREE" by sMoKi (vsevolod_smoki) — https://sketchfab.com/3d-models/ba563a31b4754a66a5f0e7f893145922
+- assets/cars/corolla.glb    — "Toyota Corola" by danieljorge435 — https://sketchfab.com/3d-models/aab1b90a73f7416890c31a8927cc5038
+- assets/cars/cielo_old.glb  — "Small price car" by Oliv1e — https://sketchfab.com/3d-models/67c84e4d30ae42fda22c0a0c7526df26
+- assets/cars/suzuki_van.glb — "Suzuki Carry Minivan" by ProPolyModels — https://sketchfab.com/3d-models/5c0007c0c6ed4d298b8c80646efa09d2
+- assets/cars/bus.glb        — "Generic Town Bus" by own.guest — https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd
+- assets/cars/tuktuk.glb     — "[HW-XYZ_school] detailed draft of tuk-tuk" by iraida — https://sketchfab.com/3d-models/916b76665fb9458cac7473bd446cdd98
+- assets/cars/truck_zil.glb  — "ZiL-130" by nghesiyeubuom97 — https://sketchfab.com/3d-models/38e93a0437c84184a141fe44a5125e4f
+- assets/cars/truck_dump.glb — "Dump Truck" by ElectroNick — https://sketchfab.com/3d-models/781c616da8f44982a59cb3fc3fa67f98

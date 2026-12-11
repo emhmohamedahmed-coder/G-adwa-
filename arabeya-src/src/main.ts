@@ -9,7 +9,7 @@ import { W, ensureSegments as ensureSeg, resetWorld, findShop as findShopW, ligh
 import { buildVehicle, CAR_COLORS, flatten, addCockpit, MAT } from './cars';
 const PICK_COLORS=[null,0xe6dcc2,0xece9e0,0x1f1f22,0xb8302a,0x8a1c1c,0x2f4a3a,0x6f8f5a,0x3a4a6b,0x4a6f8f,0x8fb0c4,0xd9b44a,0xc46a2a,0x9a9a94,0x5a3a6b];let selColor=null;
 import { loadProps } from './props';
-import { loadGlbCars } from './glbcars';
+import { loadGlbCars, GLB_TRAFFIC, hasGlb } from './glbcars';
 import { loadPeople, makePerson, setAnim, updPerson, personFall, personGetUp, SHIRT, buildCart, buildMoto, makeBeggar, updBeggar } from './people';
 import { AU, audioInit, engineSound, starterSound, hornOn, hornOff, farHorn, sirenOn, sirenOff, oneShot, sCrash, sThud, sBump, sClank, sWeld, sCash, sScreech, sCough, setMute, sBoing, sSadTrombone, sFanfare, sClank2, sWrench, sPump, setCrowd } from './audio';
 import { START_MONEY, FUEL_PRICE, SEG, AHEAD, SHARE_URL, HIT_ARREST_KMH, CARS, SHOP, FAULTS, L_HELP, L_HONK, L_CRASH, L_FAHL, L_OK, L_MECH } from './config';
@@ -36,11 +36,13 @@ function flattenBody(body) { const keep = body.children.filter(c => !c.isMesh), 
 let P=null,state='loading',T=0,selCar=0,shake=0,R=null,POLICE=null;
 // ================= المرور والناس في الشارع =================
 const TR=[];
-const VTYPES: [string, number][]=[['sport',.03],['micro',.14],['car',.25],['taxi',.08],['tuk',.15],['pickup',.05],['suzuki',.04],['bus',.06],['ramses',.05],['horse',.07],['donkey',.07],['taxiw',.03],['moto',.09]];
+const VTYPES: [string, number][]=[['sport',.03],['micro',.14],['car',.25],['taxi',.08],['tuk',.15],['pickup',.05],['suzuki',.04],['bus',.06],['truck',.04],['ramses',.05],['horse',.07],['donkey',.07],['taxiw',.03],['moto',.09]];
 function pickType(){let r=Math.random();for(const [t,w] of VTYPES){if((r-=w)<0)return t}return 'car'}
 function makeVeh(type){if(type==='horse'||type==='donkey'){const c=buildCart(type);return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update,cart:1}}
+  if(type==='tuk'&&hasGlb('tuk')&&Math.random()<.5){const g=buildVehicle('tuk',null,{glb:1});const u=g.userData;return {g:flatten(g),L:u.L,W:u.W}}
+  if(type==='truck'&&!hasGlb('truck'))type='pickup';
   if(type==='moto'){const c=buildMoto();return {g:c,L:c.userData.L,W:c.userData.W,anim:c.userData.update}}
-  const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos']):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
+  const g=buildVehicle(type==='car'?pick(['fiat','lada','peugeot','lanos','shahin','shahin','lanos',...GLB_TRAFFIC.filter(hasGlb),...GLB_TRAFFIC.filter(hasGlb)]):type,null,{cargo:Math.random()<.5});const u=g.userData;const m=flatten(g);return {g:m,L:u.L,W:u.W}}
 const FZ=()=>P&&Math.cos(P.h)<0?1:-1;
 function laneFree(x?,z?,gap?,me?){for(const t of TR){if(t===me)continue;if((Math.abs(t.x-x)<1.9||Math.abs(t.lane-x)<1.9)&&Math.abs(t.z-z)<gap+t.v*1.3+(t.L||4)/2)return false}
   if(P&&Math.abs(P.x-x)<2.1&&Math.abs(P.z-z)<gap+4+Math.abs(P.v)*1.3)return false;
@@ -48,7 +50,7 @@ function laneFree(x?,z?,gap?,me?){for(const t of TR){if(t===me)continue;if((Math
   if(me&&typeof obstacles==='function'){for(const o of LASTOB)if(!o.me&&!o.light&&Math.abs(o.x-x)<(o.W+(me.W||1.7))/2+.3&&Math.abs(o.z-z)<gap+6)return false}return true}
 let LASTOB=[];
 function placeVeh(t,first){
-  if(AL()){const k=TR.indexOf(t);if(t.dir!==1||t.wrong||t.type==='bus'||t.cart&&k%2||k>4){t.z=P.z+1e5;t.x=t.lane=0;t.v=0;t.off=1;t.g.visible=false;return}}
+  if(AL()){const k=TR.indexOf(t);if(t.dir!==1||t.wrong||t.type==='bus'||t.type==='truck'||t.cart&&k%2||k>4){t.z=P.z+1e5;t.x=t.lane=0;t.v=0;t.off=1;t.g.visible=false;return}}
   t.off=0;t.g.visible=true;
   for(let a=0;a<12;a++){let x,z;
     if(AL()){x=0;z=first?P.z-rnd(-25,180):P.z+FZ()*rnd(120,AHEAD*SEG-30)}else
@@ -61,7 +63,7 @@ function placeVeh(t,first){
 function showcase(list){for(const t of TR)scene.remove(t.g);TR.length=0;for(const [type,dir,x,dz] of list){const v=makeVeh(type);const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:false,vmax:0,v:0,x,z:P.z+dz,lane:x,block:0,honk:99,anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t)}}
 function makeTraffic(){for(const t of TR){scene.remove(t.g);t.g.traverse((o: any) =>o.geometry&&o.geometry.dispose())}TR.length=0;
   const add=(dir?,wrong?)=>{const type=wrong?'tuk':pickType(),v=makeVeh(type);
-    const vmax=v.cart?rnd(1.6,2.6):type==='tuk'?rnd(4,6.5):type==='bus'?rnd(7,10):type==='moto'?rnd(10,15):type==='micro'?rnd(9.5,13):rnd(8,12);
+    const vmax=v.cart?rnd(1.6,2.6):type==='tuk'?rnd(4,6.5):type==='bus'||type==='truck'?rnd(7,10):type==='moto'?rnd(10,15):type==='micro'?rnd(9.5,13):rnd(8,12);
     const t={g:v.g,L:v.L,W:v.W,type,dir,wrong:!!wrong,vmax,v:0,x:0,z:0,lane:0,block:0,honk:rnd(1,4),anim:v.anim,cart:v.cart};scene.add(t.g);TR.push(t);placeVeh(t,true)};
   for(let k=0;k<7;k++)add(1);for(let k=0;k<7;k++)add(-1)}
 function obstacles(){const o: Dict[]=TR.filter(t=>!t.off).map(t=>({x:t.x,z:t.z,L:t.L,W:t.W,v:t.v,dir:t.dir,me:t}));
@@ -888,9 +890,9 @@ addEventListener('blur',()=>{for(const k in K)K[k]=0;hornOff()});
 
 // التحميل
 Promise.race([Promise.all([document.fonts.load('40px Lalezar'),document.fonts.load('20px Cairo')]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{})
-  .then(()=>{const slow=setTimeout(()=>{$('#ldT').textContent='النت بطيء شوية.. لسه بنحمّل (حوالي ٨ ميجا)'},12000);return loadPeople(p=>{$('#ldBar').style.width=Math.round(5+p*85)+'%'}).finally(()=>clearTimeout(slow))})
+  .then(()=>{const slow=setTimeout(()=>{$('#ldT').textContent='النت بطيء شوية.. لسه بنحمّل (حوالي ١٥ ميجا)'},12000);return loadPeople(p=>{$('#ldBar').style.width=Math.round(5+p*85)+'%'}).finally(()=>clearTimeout(slow))})
   .then(()=>loadProps(p=>{$('#ldBar').style.width=Math.round(90+p*8)+'%'}))
-  .then(()=>loadGlbCars())
+  .then(()=>Promise.race([loadGlbCars(),new Promise(r=>setTimeout(r,5000))])) // العربيات الحقيقية: لو النت بطيء نكمّل وهي تحمّل في الخلفية
   .then(()=>{menu();return loadTexturesReady()})
   .then(()=>{$('#ldBar').style.width='100%';$('#loading').hidden=true;requestAnimationFrame(loop)})
   .catch(e=>{$('#ldT').textContent='حصلت مشكلة في التحميل.. اعمل تحديث للصفحة';console.error(e)});
