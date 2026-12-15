@@ -1,0 +1,7 @@
+
+# Android build output
+apps/kahwa-android/.gradle/
+apps/kahwa-android/build/
+apps/kahwa-android/app/build/
+*.jks
+*.keystore
